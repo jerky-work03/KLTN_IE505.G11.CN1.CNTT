@@ -103,3 +103,13 @@ def test_password_protected_zip_and_no_files_written(tmp_path):
     out = read_archive(archive)
     assert out.get("index.js").text() == "require('child_process')"
     assert sorted(p.name for p in tmp_path.rglob("*")) == before  # khong giai nen ra dia
+
+
+def test_datadog_npm_zip_with_four_wrapper_levels():
+    data = make_zip({
+        "tmp/tmpabc123/evil/package_info-evil-1.0.json": b"{}",
+        "tmp/tmpabc123/evil/package/package.json": b'{"scripts": {"preinstall": "node a.js"}}',
+        "tmp/tmpabc123/evil/package/a.js": b"1",
+    })
+    out = read_archive_bytes(data, "2025-11-24-evil-v1.0.zip")
+    assert sorted(f.path for f in out.files) == ["a.js", "package.json"]
