@@ -25,26 +25,28 @@ CODE_EXT = (".js", ".mjs", ".cjs", ".ts", ".jsx", ".py", ".pyw", ".sh", ".ps1", 
 MAX_EVIDENCE_PER_FEATURE = 5
 MINIFIED_LINE = 1000
 
-# Moi muc: ten dac trung -> cac bieu thuc chinh quy (JS va Python dung chung)
+# Moi muc: ten dac trung -> cac bieu thuc chinh quy (JS va Python dung chung).
+# Moi luong tu deu co gioi han tren ({0,20}, {0,200}) de tranh thoi gian chay bung no
+# tren dong minified rat dai.
 PATTERNS: dict[str, list[str]] = {
     "n_process_exec": [
-        r"\bchild_process\b", r"\bexecSync\s*\(", r"\bspawn(Sync)?\s*\(", r"\bexecFile\s*\(",
-        r"\bsubprocess\.", r"\bos\.system\s*\(", r"\bos\.popen\s*\(", r"\bPopen\s*\(",
-        r"\bpowershell\b", r"\bcmd(\.exe)?\s+/c\b", r"/bin/(ba)?sh\b",
+        r"\bchild_process\b", r"\bexecSync\s{0,20}\(", r"\bspawn(Sync)?\s{0,20}\(", r"\bexecFile\s{0,20}\(",
+        r"\bsubprocess\.", r"\bos\.system\s{0,20}\(", r"\bos\.popen\s{0,20}\(", r"\bPopen\s{0,20}\(",
+        r"\bpowershell\b", r"\bcmd(\.exe)?\s{1,20}/c\b", r"/bin/(ba)?sh\b",
     ],
     "n_dynamic_eval": [
-        r"\beval\s*\(", r"\bnew\s+Function\s*\(", r"\bFunction\.constructor\b",
-        r"(?<![\w.])exec\s*\(", r"(?<![\w.])compile\s*\(", r"\b__import__\s*\(",
-        r"\bimportlib\.import_module\s*\(", r"\bvm\.runIn\w*\(",
+        r"\beval\s{0,20}\(", r"\bnew\s{1,20}Function\s{0,20}\(", r"\bFunction\.constructor\b",
+        r"(?<![\w.])exec\s{0,20}\(", r"(?<![\w.])compile\s{0,20}\(", r"\b__import__\s{0,20}\(",
+        r"\bimportlib\.import_module\s{0,20}\(", r"\bvm\.runIn\w*\(",
     ],
     "n_network": [
-        r"require\(\s*['\"](https?|net|dgram|tls)['\"]\s*\)", r"\bfetch\s*\(", r"\baxios\b",
-        r"\bXMLHttpRequest\b", r"\burllib(\.request|2)?\b", r"\brequests\.(get|post|put)\s*\(",
+        r"require\(\s{0,20}['\"](https?|net|dgram|tls)['\"]\s{0,20}\)", r"\bfetch\s{0,20}\(", r"\baxios\b",
+        r"\bXMLHttpRequest\b", r"\burllib(\.request|2)?\b", r"\brequests\.(get|post|put)\s{0,20}\(",
         r"\bsocket\.(socket|create_connection)\b", r"\bhttp\.client\b", r"\baiohttp\b",
         r"\bInvoke-WebRequest\b", r"\bInvoke-RestMethod\b", r"\b(curl|wget)\s",
-        r"\bhttps?\.(get|request)\s*\(",
+        r"\bhttps?\.(get|request)\s{0,20}\(",
     ],
-    "n_env_access": [r"\bprocess\.env\b", r"\bos\.environ\b", r"\bos\.getenv\s*\("],
+    "n_env_access": [r"\bprocess\.env\b", r"\bos\.environ\b", r"\bos\.getenv\s{0,20}\("],
     "n_sensitive_paths": [
         r"\.ssh\b", r"\bid_rsa\b", r"\.npmrc\b", r"\.pypirc\b", r"\.aws/credentials",
         r"/etc/(passwd|shadow)\b", r"\.bash_history\b", r"Login Data", r"Local State",
@@ -57,10 +59,10 @@ PATTERNS: dict[str, list[str]] = {
         r"requestbin", r"dropbox\.com/s/",
     ],
     "n_decode_calls": [
-        r"\batob\s*\(", r"Buffer\.from\([^)]*['\"]base64['\"]", r"\bb64decode\s*\(",
-        r"\bbase64\.(standard_)?b(16|32|64|85)decode\b", r"\bunhexlify\s*\(",
-        r"-(EncodedCommand|enc|e)\s+[A-Za-z0-9+/=]{20,}", r"\bcodecs\.decode\s*\(",
-        r"\bString\.fromCharCode\s*\(",
+        r"\batob\s{0,20}\(", r"Buffer\.from\([^)]{0,200}['\"]base64['\"]", r"\bb64decode\s{0,20}\(",
+        r"\bbase64\.(standard_)?b(16|32|64|85)decode\b", r"\bunhexlify\s{0,20}\(",
+        r"-(EncodedCommand|enc|e)\s{1,20}[A-Za-z0-9+/=]{20,}", r"\bcodecs\.decode\s{0,20}\(",
+        r"\bString\.fromCharCode\s{0,20}\(",
     ],
 }
 _COMPILED = {k: [re.compile(p) for p in v] for k, v in PATTERNS.items()}
@@ -68,7 +70,9 @@ URL_RE = re.compile(r"https?://[^\s'\"<>)]+")
 IP_RE = re.compile(r"\b(?:\d{1,3}\.){3}\d{1,3}\b")
 BASE64_RE = re.compile(r"[A-Za-z0-9+/]{40,}={0,2}")
 HEX_RE = re.compile(r"(?:\\x[0-9a-fA-F]{2}){20,}|\b[0-9a-fA-F]{64,}\b")
-STRING_RE = re.compile(r"""(['"])((?:\\.|(?!\1).){20,})\1""")
+# [^\\] thay cho "." de dau gach cheo chi khop 1 cach (tranh backtracking ham mu);
+# gioi han 500 ky tu de moi diem bat dau chi quet toi da 500 ky tu (tranh O(n^2)).
+STRING_RE = re.compile(r"""(['"])((?:\\.|(?!\1)[^\\]){20,500})\1""")
 DECODED_SUSPICIOUS = re.compile(
     r"(Invoke-WebRequest|Invoke-Expression|DownloadString|child_process|subprocess|"
     r"os\.system|https?://|eval\(|exec\(|powershell|/bin/sh|curl |wget )", re.IGNORECASE)

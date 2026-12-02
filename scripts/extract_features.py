@@ -17,6 +17,7 @@ import argparse
 import concurrent.futures
 import csv
 import json
+import signal
 import sys
 import time
 from pathlib import Path
@@ -60,7 +61,35 @@ def benign_jobs(manifest: Path, raw_dir: Path) -> list[dict]:
     return jobs
 
 
+SAMPLE_TIMEOUT = 300  # giay; goi xu ly lau hon se bi danh dau "timeout" thay vi treo ca qua trinh
+
+
+class _Timeout(Exception):
+    pass
+
+
+def _on_alarm(signum, frame):
+    raise _Timeout()
+
+
 def work(job: dict) -> tuple[dict, dict, dict]:
+    t0 = time.time()
+    signal.signal(signal.SIGALRM, _on_alarm)
+    signal.alarm(SAMPLE_TIMEOUT)
+    try:
+        out = _work(job)
+    except _Timeout:
+        print(f"  [timeout] {job['sample_id']} > {SAMPLE_TIMEOUT}s, bo qua", flush=True)
+        out = ({**job, "status": "timeout"}, {}, {})
+    finally:
+        signal.alarm(0)
+    elapsed = time.time() - t0
+    if elapsed > 30:
+        print(f"  [cham] {job['sample_id']}: {elapsed:.0f}s", flush=True)
+    return out
+
+
+def _work(job: dict) -> tuple[dict, dict, dict]:
     if not job["archive"] or not Path(job["archive"]).is_file():
         return {**job, "status": "missing_archive"}, {}, {}
     content = read_archive(job["archive"])
@@ -106,13 +135,19 @@ def main(argv=None) -> int:
     start = time.time()
     with (args.out_dir / "features_evidence.jsonl").open("w", encoding="utf-8") as ev_out, \
             concurrent.futures.ProcessPoolExecutor(max_workers=args.workers) as pool:
-        for i, (idx, feats, ev) in enumerate(pool.map(work, jobs, chunksize=8), 1):
+        futures = [pool.submit(work, j) for j in jobs]
+        # as_completed: in tien do theo goi xong truoc, mot goi cham khong chan ca hang doi
+        for i, fut in enumerate(concurrent.futures.as_completed(futures), 1):
+            idx, feats, ev = fut.result()
             index_rows.append(idx)
             if feats:
                 feat_rows.append(feats)
                 ev_out.write(json.dumps(ev, ensure_ascii=False) + "\n")
-            if i % 500 == 0:
-                print(f"  da xu ly {i}/{len(jobs)} ({time.time() - start:.0f}s)")
+            if i % 100 == 0:
+                print(f"  da xu ly {i}/{len(jobs)} ({time.time() - start:.0f}s)", flush=True)
+    order = {j["sample_id"]: n for n, j in enumerate(jobs)}
+    index_rows.sort(key=lambda r: order[r["sample_id"]])
+    feat_rows.sort(key=lambda r: order[r["sample_id"]])
 
     index_fields = ["sample_id", "ecosystem", "label", "category", "package", "version",
                     "date", "date_kind", "status", "archive"]

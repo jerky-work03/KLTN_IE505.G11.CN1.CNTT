@@ -99,6 +99,14 @@ def test_schema_groups_cover_all_features_once():
     assert shannon_entropy("aaaa") == 0.0 and shannon_entropy("ab") == 1.0
 
 
+def test_unclosed_quote_with_many_backslashes_is_fast():
+    import time
+
+    start = time.time()
+    run(zipped({"p-1/a.js": "var s = '" + "\\\\" * 5000 + "\n"}), "npm")
+    assert time.time() - start < 2
+
+
 def test_regex_compile_and_method_exec_are_not_dynamic_eval():
     code = "import re\nP = re.compile(r'a+')\nm = /x/.exec(s)\n"
     res = run(zipped({"p-1/p/__init__.py": code, "p-1/setup.py": "x = 1\n"}), "pypi")
