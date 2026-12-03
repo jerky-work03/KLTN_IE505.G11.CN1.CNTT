@@ -31,7 +31,7 @@ DATASET_METADATA = re.compile(r"(^|/)package_info-[^/]*\.json$")
 class Limits:
     """Gioi han an toan khi doc mot archive."""
 
-    max_file_bytes: int = 5 * 1024 * 1024  # file lon hon: chi ghi kich thuoc, khong doc noi dung
+    max_file_bytes: int = 16 * 1024 * 1024  # file lon hon: chi ghi kich thuoc, khong doc noi dung
     max_total_bytes: int = 200 * 1024 * 1024  # tong so byte da doc cho ca goi
     max_files: int = 5000
     max_depth: int = 2  # so cap archive long nhau duoc mo
@@ -183,8 +183,12 @@ def _read_level(data: bytes, fmt: str, depth: int, password: bytes, budget: _Bud
     out.files.extend(level)
 
 
-def strip_wrappers(files: list[ArchiveFile], max_levels: int = 3) -> None:
-    """Bo cac thu muc boc ngoai ma moi file deu chung (package/, ten-phien-ban/, ...)."""
+def strip_wrappers(files: list[ArchiveFile], max_levels: int = 8) -> None:
+    """Bo cac thu muc boc ngoai ma moi file deu chung (package/, ten-phien-ban/, ...).
+
+    ZIP npm cua Datadog co dang tmp/tmpXXXX/<ten-goi>/package/... (4 lop). Dung lai ngay khi
+    thu muc goc co file (vi du package.json, setup.py).
+    """
     for _ in range(max_levels):
         if not files or any("/" not in f.path for f in files):
             return
