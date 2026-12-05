@@ -1,0 +1,4 @@
+sample_id,ecosystem,package,version,artifact_filename,sha256
+pypi:example-safe@1.0,pypi,example-safe,1.0,example_safe-1.0.whl,aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+pypi:example-flagged@1.0,pypi,example-flagged,1.0,example_flagged-1.0.whl,bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb
+pypi:example-unchecked@1.0,pypi,example-unchecked,1.0,example_unchecked-1.0.whl,cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc

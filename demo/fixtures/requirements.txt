@@ -1,0 +1,5 @@
+# Synthetic declarations for the offline CLI demo.
+example-safe==1.0
+example-flagged==1.0
+example-unchecked==1.0
+example-unpinned>=1.0

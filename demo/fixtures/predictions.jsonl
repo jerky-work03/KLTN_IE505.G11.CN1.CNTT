@@ -1,0 +1,2 @@
+{"sample_id":"pypi:example-safe@1.0","artifact_sha256":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa","method":"fixture","run_id":"offline-demo","status":"benign","label":"benign","evidence":[]}
+{"sample_id":"pypi:example-flagged@1.0","artifact_sha256":"bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb","method":"fixture","run_id":"offline-demo","status":"malicious","label":"malicious","evidence":[{"path":"example.py","line":1,"reason":"Synthetic marker reserved for this demonstration."}]}
