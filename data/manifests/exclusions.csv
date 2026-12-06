@@ -1,0 +1,10 @@
+sample_id,ecosystem,label,reason,evidence
+npm:whispering_termite_dbms@2.2.4,npm,benign,benign_in_malicious_cluster,c01142: gan trung voi 14 mau doc hai
+pypi:ailzynitro@1.0,pypi,malicious,empty_archive,
+pypi:bolym@1.0,pypi,malicious,empty_archive,
+pypi:colorsgradient@13,pypi,malicious,empty_archive,
+pypi:detectron2@0.6,pypi,malicious,empty_archive,
+pypi:figlets@3,pypi,malicious,empty_archive,
+pypi:raydium-sdk@2.1.2,pypi,malicious,empty_archive,
+pypi:requestsx@0.1.0,pypi,malicious,empty_archive,
+pypi:webtraste@0.2,pypi,malicious,empty_archive,
