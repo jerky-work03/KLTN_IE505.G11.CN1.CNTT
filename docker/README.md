@@ -1,3 +1,10 @@
 # Môi trường phân tích cô lập
 
-Chưa có image phân tích. Khi triển khai phải giới hạn CPU/RAM/số file/kích thước giải nén, chặn path traversal/symlink phù hợp, không gắn Docker socket hoặc thư mục nhạy cảm, và không cài/build/thực thi package nghiên cứu.
+`docker/guarddog/Dockerfile` dựng image GuardDog 3.2.0 dùng cho quét hàng loạt. Image chạy bằng user không có quyền root; mỗi archive được quét trong một container riêng với `--network none`, `--read-only`, `--cap-drop ALL`, giới hạn CPU/RAM/số tiến trình và tmpfs `noexec`. Worker kiểm tra SHA-256, chặn path traversal, symlink và file đặc biệt, giới hạn kích thước giải nén, và không cài, build hay thực thi package nghiên cứu.
+
+```bash
+sudo docker build -t kltn-guarddog:3.2.0 docker/guarddog
+sudo docker image inspect --format '{{.Id}}' kltn-guarddog:3.2.0
+```
+
+Hướng dẫn chạy: [docs/guarddog-batch.md](../docs/guarddog-batch.md).
