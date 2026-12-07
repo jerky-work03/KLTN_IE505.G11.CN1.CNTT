@@ -2,7 +2,7 @@
 
 Bộ khung Python cho khóa luận kết hợp phân tích tĩnh, học máy và LLM. Phạm vi và tiến độ nằm trong [kế hoạch](Ke_hoach_KLTN.md).
 
-**Trạng thái:** đã có cấu trúc module, CLI trợ giúp/phiên bản, cấu hình nháp và quy ước dữ liệu. Có script chọn/tải archive cùng bước kiểm tra hash; xem [hướng dẫn thu thập trên VM](docs/vm-sample-collection.md). Đã thu thập 4.500 archive trong run ngày 19/11/2026; 1.500 ứng viên npm còn chờ xác minh nhãn. Chưa triển khai pipeline quét, huấn luyện, gọi LLM và đánh giá end-to-end.
+**Trạng thái:** đã có cấu trúc module, CLI trợ giúp/phiên bản, cấu hình nháp và quy ước dữ liệu. Có script chọn/tải archive cùng bước kiểm tra hash; xem [hướng dẫn thu thập trên VM](docs/vm-sample-collection.md). Đã thu thập 4.500 archive trong run ngày 19/11/2026; 1.500 ứng viên npm còn chờ xác minh nhãn. GuardDog 3.2.0 quét hàng loạt trong container cô lập (run 6.000 mẫu ngày 07/12/2026); decision rule chưa chọn. Chưa triển khai huấn luyện, gọi LLM và đánh giá end-to-end.
 
 ## Cấu trúc
 
@@ -65,7 +65,7 @@ python -m venv .venv
 .\.venv\Scripts\kltn.exe --help
 ```
 
-Các nhóm tùy chọn `ml` và `llm` chỉ cài khi cần. GuardDog sẽ được cố định phiên bản sau pilot và ưu tiên môi trường riêng. Chưa có dependency lock; không coi môi trường này là bản đã đóng băng để chạy test nghiên cứu.
+Các nhóm tùy chọn `ml` và `llm` chỉ cài khi cần. GuardDog cố định ở 3.2.0 trong image Docker riêng (`docker/guarddog/`), không cài vào môi trường dự án; xem [hướng dẫn quét GuardDog](docs/guarddog-batch.md). Chưa có dependency lock; không coi môi trường này là bản đã đóng băng để chạy test nghiên cứu.
 
 ## Quy ước lưu trữ
 
@@ -75,4 +75,4 @@ Các nhóm tùy chọn `ml` và `llm` chỉ cài khi cần. GuardDog sẽ đư�
 - Kết quả dùng `malicious`, `benign`, `inconclusive`, `error`, `unsupported`; lỗi không được đổi thành nhãn lành tính.
 - Mỗi run cần lưu commit, config/hash, seed, manifest/hash, phiên bản phương pháp và predictions từng mẫu.
 
-Chỉ đọc tĩnh mẫu trong môi trường cô lập; không cài, build hoặc thực thi mã mẫu. Quy trình hạ tầng hiện tại nằm trong [hướng dẫn Azure](azure/README.md). Docker phân tích mẫu chưa được thiết lập.
+Chỉ đọc tĩnh mẫu trong môi trường cô lập; không cài, build hoặc thực thi mã mẫu. Quy trình hạ tầng hiện tại nằm trong [hướng dẫn Azure](azure/README.md). Image phân tích GuardDog nằm trong [docker/](docker/README.md).

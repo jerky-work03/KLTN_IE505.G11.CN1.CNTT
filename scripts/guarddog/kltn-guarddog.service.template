@@ -1,0 +1,21 @@
+# Filled in by scripts/guarddog/setup_run.sh; @RUN_DIR@ and @RUN_USER@ are replaced there.
+[Unit]
+Description=KLTN GuardDog source-only batch queue (@RUN_ID@)
+After=docker.service
+Requires=docker.service
+
+[Service]
+Type=oneshot
+User=@RUN_USER@
+WorkingDirectory=@RUN_DIR@
+Environment=KLTN_GD_RUN_DIR=@RUN_DIR@
+ExecStart=/usr/bin/python3 -u bootstrap/batch_driver.py run
+TimeoutStartSec=infinity
+TimeoutStopSec=30
+KillSignal=SIGTERM
+StandardOutput=append:@RUN_DIR@/logs/queue.log
+StandardError=append:@RUN_DIR@/logs/queue.log
+RemainAfterExit=yes
+
+[Install]
+WantedBy=multi-user.target
