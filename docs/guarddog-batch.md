@@ -13,6 +13,8 @@ GuardDog 3.2.0 quét tĩnh từng archive trong một container Docker cô lập
 | `scripts/guarddog/kltn-guarddog.service.template` | Service tự chạy tiếp khi VM khởi động lại |
 | `scripts/fetch_manifest_pypi.py` | Tải đúng các archive PyPI trong manifest đã commit và kiểm tra SHA-256; không chọn lại mẫu |
 | `scripts/guarddog/export_predictions.py` | Xuất predictions theo contract với decision rule được truyền vào |
+| `scripts/guarddog/exploratory_thresholds.py` | Bảng thăm dò sau khi run xong: độ phủ, loại lỗi, số lượng risk label, TP/FP theo từng ngưỡng. Không dùng để chọn rule |
+| `scripts/guarddog/compare_runs.py` | So sánh hai run đã xong: số mẫu chung, trạng thái quét, `risk_label` và `score` của từng mẫu |
 | `src/kltn/baselines/guarddog.py` | Đọc kết quả run và áp decision rule |
 
 ## Quy trình
@@ -54,3 +56,44 @@ Ghi người chạy, run ID, thời gian dự kiến và thư mục output vào 
 | `guarddog-batch-6000-20261207` | 07/12/2026 | 6.000 (thêm 1.500 PyPI lành tính) | Cùng image, worker (`525e017…`) và giới hạn với run trước |
 
 Run `guarddog-batch-6000-20261207` dùng bản driver có đường dẫn VM cố định trong `bootstrap/` của run; logic quét giống `scripts/guarddog/batch_driver.py`, bản trong repo chỉ đổi đường dẫn sang biến môi trường.
+
+## Kết quả run `guarddog-batch-6000-20261207`
+
+Chạy xong 07/12/2026: 6.000 mẫu, 5.947 quét thành công, 53 lỗi (0,9%). Output nằm trên VM (`~/kltn-runs/guarddog-batch-6000-20261207`), không đưa vào Git. Bảng dưới được tạo bằng `scripts/guarddog/exploratory_thresholds.py` và chỉ để hiểu dữ liệu; chưa chọn decision rule.
+
+Độ phủ theo nhóm:
+
+| Hệ sinh thái | Nhóm | Mẫu | Quét được | Lỗi | Độ phủ |
+| --- | --- | --- | --- | --- | --- |
+| npm | datadog_malicious | 1.500 | 1.497 | 3 | 0,998 |
+| npm | npm_candidate_unknown | 1.500 | 1.485 | 15 | 0,990 |
+| PyPI | datadog_malicious | 1.500 | 1.488 | 12 | 0,992 |
+| PyPI | pypi_candidate_unknown | 1.500 | 1.477 | 23 | 0,985 |
+
+Loại lỗi (đều là giới hạn an toàn của worker, không phải lỗi của GuardDog):
+
+| Lỗi | Số mẫu |
+| --- | --- |
+| `LimitError`: archive vượt 128 MiB hoặc 5000 file | 17 |
+| `LimitError`: tar có link, sparse file hoặc member đặc biệt | 11 |
+| `LimitError`: một member vượt 32 MiB | 10 |
+| `ValueError`: không có file mã nguồn nào được giải nén | 8 |
+| `LimitError`: member trùng tên trong archive | 7 |
+
+Số mẫu theo `risk_label` (chỉ mẫu quét được):
+
+| Hệ sinh thái | Nhóm | no_risks_detected | low | suspicious | high_risk |
+| --- | --- | --- | --- | --- | --- |
+| npm | datadog_malicious | 212 | 99 | 113 | 1.073 |
+| npm | npm_candidate_unknown | 1.349 | 80 | 19 | 37 |
+| PyPI | datadog_malicious | 153 | 13 | 31 | 1.291 |
+| PyPI | pypi_candidate_unknown | 1.173 | 184 | 43 | 77 |
+
+Tái lập: `compare_runs.py` so sánh với run `guarddog-batch-20261120` (fingerprint luật quét giống nhau, `c99d052e1093`). Cả 4.500 mẫu chung đều trùng SHA-256. 4.470 mẫu quét thành công ở cả hai run đều cho cùng `risk_label` và cùng `score` (chênh lệch tối đa 0); 30 mẫu lỗi ở cả hai run. Không có mẫu nào đổi từ quét được sang lỗi hay ngược lại. 1.500 mẫu PyPI lành tính chỉ có ở run mới.
+
+Lưu ý khi đọc kết quả:
+
+- Mẫu lỗi là `error` và tính là bỏ sót khi tính Recall; báo cáo kèm độ phủ. Không nới giới hạn để quét lại, vì sẽ làm lệch so sánh với các phương pháp khác.
+- Gói `*_candidate_unknown` chưa được xác minh nhãn nên chưa phải ground truth lành tính. Số mẫu `high_risk` trong nhóm này cần kiểm tra thêm trước khi tính FPR chính thức.
+- Ở PyPI, nhóm `low` có tỉ lệ gói độc thấp hơn nhóm `no_risks_detected` (13/197 so với 153/1.326), nên thứ tự `low` > `no_risks_detected` trong `RISK_ORDER` chưa được dữ liệu PyPI ủng hộ. Cần kiểm tra lại trên tập validation.
+- Bảng này gộp mọi mẫu, chưa chia train/validation/test. Decision rule phải chọn trên validation sau khi chốt cách chia (#27/#28).
