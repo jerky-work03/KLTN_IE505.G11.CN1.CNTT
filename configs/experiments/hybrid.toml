@@ -2,7 +2,9 @@ status = "draft"
 method = "hybrid"
 ml_config = "UNSELECTED"
 llm_config = "configs/experiments/llm.toml"
-threshold_status = "UNSELECTED"
-below_threshold_rule = "UNSELECTED"
-llm_failure_status = "inconclusive"
-# Không đặt ngưỡng mặc định trước khi chọn bằng validation.
+# Quy tắc đọc bởi src/kltn/hybrid/pipeline.py (load_config). Còn "UNSELECTED" thì pipeline không chạy.
+# Chọn trên validation (#48) và cần cả hai người review (TEAM_RULES mục 6). Không đặt mặc định.
+threshold = "UNSELECTED"  # số trong [0, 1]; score ML >= threshold thì chuyển LLM
+below_threshold_rule = "UNSELECTED"  # "benign" | "inconclusive"
+llm_failure_status = "inconclusive"  # "inconclusive" | "error"; không bao giờ là benign
+ml_failure_rule = "UNSELECTED"  # "route_to_llm" | "error"
