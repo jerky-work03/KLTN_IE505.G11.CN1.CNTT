@@ -11,6 +11,9 @@ network = "none"
 scanner_timeout_seconds = 120
 container_timeout_seconds = 180
 limits = { cpu = 1, memory_mib = 1024, pids = 128, unpacked_mib = 128, single_file_mib = 32, source_files = 5000 }
-# Not chosen yet: pick on train/validation only, e.g. "risk_label>=high_risk".
+# Chosen 14/12/2026 on the validation split only (scripts/guarddog/select_threshold.py):
+# highest pooled npm+PyPI F1, run guarddog-batch-6000-20261207, split_v0_provisional.csv
+# (sha256 9e934b3366e18733f2e26422fda45eacf20124f542a9b12037c490dd87a23e34).
 # Scan errors are always "error" and never "benign".
-decision_rule = "UNSELECTED"
+decision_rule = "risk_label>=suspicious"
+decision_rule_split = "val"

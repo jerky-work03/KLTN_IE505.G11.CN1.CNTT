@@ -14,6 +14,7 @@ GuardDog 3.2.0 quét tĩnh từng archive trong một container Docker cô lập
 | `scripts/fetch_manifest_pypi.py` | Tải đúng các archive PyPI trong manifest đã commit và kiểm tra SHA-256; không chọn lại mẫu |
 | `scripts/guarddog/export_predictions.py` | Xuất predictions theo contract với decision rule được truyền vào |
 | `scripts/guarddog/exploratory_thresholds.py` | Bảng thăm dò sau khi run xong: độ phủ, loại lỗi, số lượng risk label, TP/FP theo từng ngưỡng. Không dùng để chọn rule |
+| `scripts/guarddog/select_threshold.py` | Chọn decision rule trên tập validation (chỉ đọc dòng `val` của file split, bỏ dòng test). Tiêu chí: F1 gộp npm+PyPI cao nhất; hòa thì lấy FPR thấp hơn, rồi rule chặt hơn |
 | `scripts/guarddog/compare_runs.py` | So sánh hai run đã xong: số mẫu chung, trạng thái quét, `risk_label` và `score` của từng mẫu |
 | `src/kltn/baselines/guarddog.py` | Đọc kết quả run và áp decision rule |
 
@@ -59,7 +60,7 @@ Run `guarddog-batch-6000-20261207` dùng bản driver có đường dẫn VM c�
 
 ## Kết quả run `guarddog-batch-6000-20261207`
 
-Chạy xong 07/12/2026: 6.000 mẫu, 5.947 quét thành công, 53 lỗi (0,9%). Output nằm trên VM (`~/kltn-runs/guarddog-batch-6000-20261207`), không đưa vào Git. Bảng dưới được tạo bằng `scripts/guarddog/exploratory_thresholds.py` và chỉ để hiểu dữ liệu; chưa chọn decision rule.
+Chạy xong 07/12/2026: 6.000 mẫu, 5.947 quét thành công, 53 lỗi (0,9%). Output nằm trên VM (`~/kltn-runs/guarddog-batch-6000-20261207`), không đưa vào Git. Bảng dưới được tạo bằng `scripts/guarddog/exploratory_thresholds.py` và chỉ để hiểu dữ liệu, không dùng để chọn decision rule.
 
 Độ phủ theo nhóm:
 
@@ -96,4 +97,30 @@ Lưu ý khi đọc kết quả:
 - Mẫu lỗi là `error` và tính là bỏ sót khi tính Recall; báo cáo kèm độ phủ. Không nới giới hạn để quét lại, vì sẽ làm lệch so sánh với các phương pháp khác.
 - Gói `*_candidate_unknown` chưa được xác minh nhãn nên chưa phải ground truth lành tính. Số mẫu `high_risk` trong nhóm này cần kiểm tra thêm trước khi tính FPR chính thức.
 - Ở PyPI, nhóm `low` có tỉ lệ gói độc thấp hơn nhóm `no_risks_detected` (13/197 so với 153/1.326), nên thứ tự `low` > `no_risks_detected` trong `RISK_ORDER` chưa được dữ liệu PyPI ủng hộ. Cần kiểm tra lại trên tập validation.
-- Bảng này gộp mọi mẫu, chưa chia train/validation/test. Decision rule phải chọn trên validation sau khi chốt cách chia (#27/#28).
+- Bảng này gộp mọi mẫu, chưa chia train/validation/test. Decision rule được chọn trên validation ở mục dưới.
+
+## Chọn decision rule trên validation (#30)
+
+Chạy ngày 14/12/2026 trên VM, run `guarddog-batch-6000-20261207`, split `data/manifests/split_v0_provisional.csv` (60/20/20, PR #21, SHA-256 `9e934b33…a23e34`):
+
+```bash
+python3 scripts/guarddog/select_threshold.py <run_dir> data/manifests/split_v0_provisional.csv --json-out val_selection.json
+```
+
+Tập validation có 1.205 mẫu (607 độc, 598 lành tính), 8 mẫu quét lỗi, không có mẫu nào thiếu prediction. Nhãn lấy từ file split, không lấy `source_label`. Mẫu độc quét lỗi tính là bỏ sót; mẫu lành tính quét lỗi không tính vào FP/TN.
+
+| Rule | TP | FN (gồm lỗi) | FP | TN | Precision | Recall | F1 | FPR |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| `risk_label>=low` | 535 | 72 | 104 | 487 | 0,837 | 0,881 | 0,859 | 0,176 |
+| **`risk_label>=suspicious`** | 496 | 111 | 43 | 548 | 0,920 | 0,817 | **0,866** | 0,073 |
+| `risk_label>=high_risk` | 460 | 147 | 30 | 561 | 0,939 | 0,758 | 0,839 | 0,051 |
+
+Rule được chọn: `risk_label>=suspicious`, đã ghi vào `configs/experiments/guarddog.toml`. Precision/Recall chính thức của GuardDog chỉ tính một lần trên tập test bằng rule này.
+
+Theo từng hệ sinh thái (chỉ để tham khảo, không dùng để chọn): npm F1 0,850 / 0,794 / 0,731 và PyPI F1 0,867 / 0,927 / 0,927 cho `low` / `suspicious` / `high_risk`. Ở npm, `>=low` tốt hơn, nên nếu nhóm muốn dùng ngưỡng riêng cho từng hệ sinh thái thì phải quyết định trước khi mở tập test.
+
+Lưu ý:
+
+- `sample_id` trong file split khác cách viết của run ở hai chỗ: npm scoped ghi `@scope@name` thay vì `@scope/name`, và tên PyPI bị viết thường. Script nối hai bên bằng khóa chuẩn hóa (`match_key`: trả lại dấu `/` cho npm, chuẩn hóa PEP 503 cho PyPI). Các script khác nối theo `sample_id` cần sửa file split hoặc dùng cùng khóa này.
+- Gói lành tính vẫn là ứng viên chưa xác minh, nên FPR ở đây là ước lượng.
+- F1 của `>=low` và `>=suspicious` chỉ chênh 0,007. Rule đã chọn theo tiêu chí định trước, không đổi sau khi xem test.
