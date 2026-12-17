@@ -30,11 +30,13 @@ import csv
 import hashlib
 import json
 import os
+import re
 import statistics
 import subprocess
 import sys
 import time
 from collections import Counter, defaultdict
+from collections.abc import Callable
 from datetime import UTC, datetime
 from pathlib import Path
 
@@ -56,17 +58,26 @@ def malicious_sample_id(row: dict) -> str:
     return f"{ecosystem}:{package}@{row['ver']}"
 
 
+def match_key(sample_id: str) -> str:
+    """Key for joining ids: PyPI names are compared in PEP 503 form (``PyLD`` == ``pyld``)."""
+    ecosystem, _, rest = sample_id.partition(":")
+    if ecosystem != "pypi":
+        return sample_id
+    name, _, version = rest.rpartition("@")
+    return f"pypi:{re.sub(r'[-_.]+', '-', name).lower()}@{version}"
+
+
 def date_index(malicious_rows: list[dict], benign_rows: list[dict]) -> dict[str, tuple[str, str]]:
-    """sample_id -> (date YYYY-MM-DD, basis). Rows without a date are left out."""
+    """match_key -> (date YYYY-MM-DD, basis). Rows without a date are left out."""
     dates: dict[str, tuple[str, str]] = {}
     for row in benign_rows:
         value = (row.get("release_date") or "").strip()
         if value:
-            dates[row["sample_id"]] = (value[:10], "release")
+            dates[match_key(row["sample_id"])] = (value[:10], "release")
     for row in malicious_rows:
         value = (row.get("date") or "").strip()
         if value:
-            dates[malicious_sample_id(row)] = (value[:10], "discovery")
+            dates[match_key(malicious_sample_id(row))] = (value[:10], "discovery")
     return dates
 
 
@@ -79,25 +90,39 @@ def quotas(total: int, keys: list[tuple[str, str]]) -> dict[tuple[str, str], int
 
 
 def choose_samples(jobs: list[dict], dates: dict[str, tuple[str, str]],
-                   total: int) -> tuple[list[dict], dict]:
-    """Earliest-dated jobs per (ecosystem, group); ties broken by sample_id."""
+                   total: int, usable: Callable[[dict], bool] = lambda job: True,
+                   ) -> tuple[list[dict], dict]:
+    """Earliest-dated jobs per (ecosystem, group); ties broken by sample_id.
+
+    A job that is not ``usable`` (nothing to show the model) is replaced by the next one.
+    """
     by_group: dict[tuple[str, str], list[dict]] = defaultdict(list)
     missing = Counter()
     for job in jobs:
         key = (job["ecosystem"], job["group"])
-        if job["sample_id"] not in dates:
+        found = dates.get(match_key(job["sample_id"]))
+        if found is None:
             missing[f"{key[0]}/{key[1]}"] += 1
             continue
-        date, basis = dates[job["sample_id"]]
+        date, basis = found
         by_group[key].append({**job, "date": date, "date_basis": basis})
     keys = sorted(by_group, key=lambda k: (k[0], GROUP_ORDER.index(k[1])
                                            if k[1] in GROUP_ORDER else len(GROUP_ORDER), k[1]))
     chosen: list[dict] = []
+    skipped: list[str] = []
     for key, count in quotas(total, keys).items():
         rows = sorted(by_group[key], key=lambda j: (j["date"], j["sample_id"]))
-        chosen.extend(rows[:count])
+        taken = 0
+        for row in rows:
+            if taken == count:
+                break
+            if usable(row):
+                chosen.append(row)
+                taken += 1
+            else:
+                skipped.append(row["sample_id"])
     info = {"groups": {f"{k[0]}/{k[1]}": len(by_group[k]) for k in keys},
-            "missing_date": dict(missing)}
+            "missing_date": dict(missing), "skipped_no_content": skipped}
     return chosen, info
 
 
@@ -208,7 +233,11 @@ def run(args: argparse.Namespace) -> int:
         jobs = json.loads(args.jobs.expanduser().read_text(encoding="utf-8"))
         malicious = _read_csv(args.malicious_csv.expanduser())
         benign = [row for path in args.benign_manifest for row in _read_csv(path.expanduser())]
-        samples, info = choose_samples(jobs, date_index(malicious, benign), args.total)
+
+        def has_files(job: dict) -> bool:
+            return bool(select_files(read_archive(job["archive_path"]), job["ecosystem"]).files)
+
+        samples, info = choose_samples(jobs, date_index(malicious, benign), args.total, has_files)
         config = {
             "run_id": out.name, "pilot_version": PILOT_VERSION,
             "created_at": datetime.now(UTC).isoformat(timespec="seconds"),

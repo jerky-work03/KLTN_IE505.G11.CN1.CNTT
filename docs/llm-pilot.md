@@ -7,6 +7,8 @@
 - Nguồn: `jobs.json` đã đóng băng của run GuardDog `guarddog-batch-6000-20261207`, nên `sample_id`, đường dẫn archive và hash khớp với run đó.
 - Chia đều 4 nhóm: npm độc, npm lành tính, PyPI độc, PyPI lành tính. Mỗi nhóm lấy các gói có ngày **sớm nhất** để chúng chắc chắn thuộc train khi chia theo thời gian (#27). Hòa ngày thì xếp theo `sample_id`.
 - Gói lành tính dùng `release_date` của manifest. Gói độc của Datadog chỉ có ngày trong tên ZIP, là ngày phát hiện, nên được ghi `date_basis=discovery`. Gói thiếu ngày bị loại và được đếm trong `pilot_config.json`.
+- Tên PyPI được chuẩn hóa theo PEP 503 khi ghép ngày, vì `jobs.json` giữ tên gốc (`PyLD`) còn manifest dùng tên chuẩn hóa (`pyld`).
+- Gói không có file nào để đưa vào prompt (archive rỗng) được thay bằng gói kế tiếp trong nhóm và ghi ở `pool.skipped_no_content`.
 
 ## Cách chạy
 
@@ -40,3 +42,25 @@ Thêm `--dry-run` để chỉ chốt danh sách mẫu, không gọi API. Chạy 
 | `summary.json` | Thống kê token, độ trễ, lỗi và trạng thái theo chiến lược và nhóm |
 
 Không log nào chứa prompt hay câu trả lời, vì prompt chứa mã nguồn gói độc. Output nằm ngoài Git.
+
+## Kết quả run `llm-pilot-20261217b` (17/12/2026)
+
+Model `gemini-3.5-flash-lite`, 50 gói (13 npm độc, 13 npm lành tính, 12 PyPI độc, 12 PyPI lành tính), tất cả thuộc train của `split_v1`. 100/100 request có câu trả lời hợp lệ, 1 lần retry, không bị rate limit. `pilot_config.json` ghi `project_commit=UNRECORDED` vì code được chép lên VM không kèm Git; SHA-256 của script nằm trong `script.sha256` (tính trên bản CRLF của Windows).
+
+| Mỗi request | `zero_shot` | `static_evidence` |
+|---|---|---|
+| Token đầu vào: trung bình / trung vị / p95 / lớn nhất | 6.237 / 3.699 / 12.348 / 12.897 | 6.638 / 3.827 / 13.007 / 14.218 |
+| Token ước lượng trước khi gọi: trung bình | 6.811 | 7.162 |
+| Token đầu ra: trung bình / p95 / lớn nhất | 90 / 145 / 223 | 93 / 169 / 186 |
+| Độ trễ (ms): trung vị / p95 / lớn nhất | 1.654 / 7.157 / 8.004 | 1.564 / 5.790 / 7.186 |
+
+| Nhóm | Token đầu vào trung bình | Độ phủ trung bình của bộ chọn file | Số cụm gần trùng |
+|---|---|---|---|
+| npm độc | 3.254 | 0,99 | 6 |
+| npm lành tính | 8.883 | 0,59 | 13 |
+| PyPI độc | 3.332 | 0,82 | 5 |
+| PyPI lành tính | 10.344 | 0,30 | 12 |
+
+Ước lượng cho #46 với hai chiến lược trên: tập test (1.230 mẫu) cần 2.460 request, khoảng 5 ngày ở 500 RPD; validation và test (2.435 mẫu) cần 4.870 request, khoảng 10 ngày. Chưa gồm `few_shot`. Giá chưa được chốt: kiểm tra trang giá của Google trước khi điền `llm.toml`.
+
+Hạn chế: 25 gói độc chỉ thuộc 11 cụm gần trùng và là các gói sớm nhất, nên run này không dùng để kết luận về độ chính xác.

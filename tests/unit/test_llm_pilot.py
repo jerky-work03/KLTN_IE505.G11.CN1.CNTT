@@ -31,6 +31,27 @@ def test_date_index_marks_basis_and_skips_missing_dates():
                      "npm:c@1": ("2024-02-14", "release")}
 
 
+def test_dates_join_pypi_names_in_normalised_form():
+    dates = pilot.date_index(
+        [{"eco": "pypi", "pkg": "Evil_Pkg", "ver": "1", "date": "2023-01-01"}],
+        [{"sample_id": "pypi:pyld@3.0.0", "release_date": "2021-01-01"}])
+    jobs = [_job("pypi:PyLD@3.0.0", "pypi", "pypi_candidate_unknown"),
+            _job("pypi:evil.pkg@1", "pypi", "datadog_malicious")]
+    chosen, info = pilot.choose_samples(jobs, dates, total=2)
+    assert {s["sample_id"] for s in chosen} == {"pypi:PyLD@3.0.0", "pypi:evil.pkg@1"}
+    assert info["missing_date"] == {}
+    assert pilot.match_key("npm:@Scope/A_b@1") == "npm:@Scope/A_b@1"
+
+
+def test_choose_samples_replaces_unusable_packages():
+    jobs = [_job(f"pypi:p{i}@1", "pypi", "datadog_malicious") for i in range(4)]
+    dates = {j["sample_id"]: ("2023-01-01", "discovery") for j in jobs}
+    chosen, info = pilot.choose_samples(jobs, dates, total=2,
+                                        usable=lambda j: j["sample_id"] != "pypi:p0@1")
+    assert [s["sample_id"] for s in chosen] == ["pypi:p1@1", "pypi:p2@1"]
+    assert info["skipped_no_content"] == ["pypi:p0@1"]
+
+
 def test_quotas_spread_evenly():
     keys = [("npm", "a"), ("npm", "b"), ("pypi", "a"), ("pypi", "b")]
     assert list(pilot.quotas(50, keys).values()) == [13, 13, 12, 12]
