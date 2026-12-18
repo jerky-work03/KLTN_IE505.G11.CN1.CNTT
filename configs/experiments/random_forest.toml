@@ -1,5 +1,17 @@
-status = "draft"
+status = "selected"
 method = "random_forest"
-feature_schema = "UNSELECTED"
+feature_schema = "0.1"
+feature_set = "main"
 metadata_enabled = true
-# Chọn siêu tham số và preprocessing bằng train/validation.
+main_model = true
+selected_on = "validation (split_v1.csv)"
+selection_metric = "pr_auc"
+selection_run = "tune-20261218T072247Z"
+seed = 42
+val_pr_auc = 0.9865
+# Chon bang scripts/tune_ml.py (task 45). Nguong quyet dinh chon o task 48.
+
+[params]
+n_estimators = 500
+min_samples_leaf = 1
+max_features = "sqrt"
