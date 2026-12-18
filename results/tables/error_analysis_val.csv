@@ -1,0 +1,107 @@
+loai_sai,sample_id,ecosystem,category,date,cluster_size_val,score,guarddog,n_files,total_bytes,n_behavior_nonzero,behavior_nonzero
+bao_nham,npm:@massive.com/client-js@10.1.0,npm,benign,2025-12-12,1,0.0940,khong bat,7,2156326,6,n_network n_urls max_base64_len max_line_len n_minified_files max_string_entropy
+bao_nham,npm:n8n-nodes-context-sms@1.1.4,npm,benign,2025-10-24,1,0.0940,khong bat,9,203217,7,n_urls n_long_base64 max_base64_len n_decoded_suspicious max_line_len n_minified_files max_string_entropy
+bao_nham,npm:@socket.io/mongo-adapter@0.4.0,npm,benign,2025-08-10,1,0.0960,khong bat,5,38619,5,n_network n_urls max_base64_len max_line_len max_string_entropy
+bao_nham,npm:mixpanel-browser@2.69.0,npm,benign,2025-08-22,1,0.0960,bat,72,9350434,10,n_process_exec n_network n_env_access n_urls n_long_base64 max_base64_len n_decode_calls max_line_len n_minified_files max_string_entropy
+bao_nham,npm:@qvac/logging@0.1.0,npm,benign,2025-10-14,1,0.0960,khong bat,12,30682,3,n_env_access max_line_len max_string_entropy
+bao_nham,npm:@dhedge/crypto-assets@0.2.58,npm,benign,2025-07-09,1,0.1000,khong bat,763,3282829,3,n_urls max_line_len max_string_entropy
+bao_nham,npm:wbotconnect@1.0.16,npm,benign,2025-09-23,1,0.1020,bat,189,644501,9,n_dynamic_eval n_network n_urls n_ip_literals max_base64_len n_decode_calls max_line_len n_minified_files max_string_entropy
+bao_nham,npm:@citation-js/cli@0.7.22,npm,benign,2025-12-31,1,0.1020,khong bat,4,13858,5,n_urls max_base64_len max_line_len n_minified_files max_string_entropy
+bao_nham,npm:koc-common-mongo@3.0.1,npm,benign,2025-07-02,1,0.1020,khong bat,3,9482,2,max_line_len max_string_entropy
+bao_nham,npm:@scenarist/nextjs-adapter@0.4.3,npm,benign,2025-12-08,1,0.1040,khong bat,57,174313,5,n_network n_env_access n_urls max_line_len max_string_entropy
+bao_nham,pypi:clang-tidy@21.1.1,pypi,benign,2025-09-25,1,0.1040,khong bat,14,32837,5,n_process_exec n_env_access n_urls max_line_len max_string_entropy
+bao_nham,npm:@smartcar/auth@2.12.0,npm,benign,2025-11-12,1,0.1060,khong bat,8,76594,4,n_urls n_decode_calls max_line_len max_string_entropy
+bao_nham,pypi:reposmith-tol@0.3.5,pypi,benign,2025-10-19,1,0.1060,bat,49,126644,7,n_process_exec n_env_access n_sensitive_paths n_urls n_ip_literals max_line_len max_string_entropy
+bao_nham,pypi:cli-arena@1.1.0,pypi,benign,2025-08-19,1,0.1060,bat,2058,13832504,10,has_setup_py n_process_exec n_network n_env_access n_urls n_ip_literals max_base64_len max_line_len n_minified_files max_string_entropy
+bao_nham,npm:velocious@1.0.138,npm,benign,2025-12-25,1,0.1080,khong bat,703,2373795,10,n_network n_env_access n_urls n_ip_literals n_long_base64 max_base64_len n_decoded_suspicious max_line_len n_minified_files max_string_entropy
+bao_nham,pypi:increase@0.413.0,pypi,benign,2025-12-15,1,0.1080,khong bat,453,5093685,10,n_dynamic_eval n_network n_env_access n_urls n_ip_literals n_long_base64 max_base64_len n_long_hex max_line_len max_string_entropy
+bao_nham,npm:express-xml-bodyparser@0.4.1,npm,benign,2025-07-27,1,0.1140,khong bat,5,12046,4,n_network n_urls max_line_len max_string_entropy
+bao_nham,npm:@better-auth/mcp@1.4.16,npm,benign,2026-01-20,1,0.1140,khong bat,4,37250,5,n_env_access n_urls max_base64_len max_line_len max_string_entropy
+bao_nham,pypi:sphinx-prompt@1.10.2,pypi,benign,2025-11-28,1,0.1140,khong bat,8,23789,3,n_process_exec max_line_len max_string_entropy
+bao_nham,npm:rabbitlala@1.0.11,npm,benign,2025-12-10,1,0.1160,khong bat,5,9142,4,n_urls max_line_len n_minified_files max_string_entropy
+bao_nham,npm:sax@1.4.2,npm,benign,2025-11-03,1,0.1160,khong bat,4,56143,4,n_urls n_decode_calls max_line_len max_string_entropy
+bao_nham,pypi:splunk-sdk@2.1.1,pypi,benign,2025-08-26,1,0.1160,khong bat,37,481962,10,has_setup_py n_process_exec n_dynamic_eval n_network n_env_access n_urls n_ip_literals max_base64_len max_line_len max_string_entropy
+bao_nham,npm:@apiverve/distancecalculator@1.1.12,npm,benign,2025-12-09,1,0.1180,khong bat,7,13576,5,n_network n_env_access n_urls max_line_len max_string_entropy
+bao_nham,npm:@vue/cli-plugin-e2e-nightwatch@5.0.9,npm,benign,2025-08-21,1,0.1180,khong bat,18,37567,7,n_env_access n_urls n_ip_literals n_long_base64 max_base64_len max_line_len max_string_entropy
+bao_nham,pypi:iflow-mcp-ramsesaguirre777-facebook-ads-library-mcp@1.0.0,pypi,benign,2026-01-21,1,0.1200,khong bat,6,42308,5,n_network n_env_access n_urls max_line_len max_string_entropy
+bao_nham,pypi:mailsuite@1.11.2,pypi,benign,2026-01-17,1,0.1220,khong bat,9,66377,6,n_process_exec n_network n_urls n_decode_calls max_line_len max_string_entropy
+bao_nham,npm:@weektime-picker/vue@0.2.4,npm,benign,2025-08-22,1,0.1240,khong bat,11,19538,3,max_line_len n_minified_files max_string_entropy
+bao_nham,pypi:secops@0.12.1,pypi,benign,2025-08-12,1,0.1260,khong bat,101,1597101,11,n_process_exec n_env_access n_sensitive_paths n_urls n_ip_literals max_base64_len n_long_hex n_decode_calls max_line_len n_minified_files max_string_entropy
+bao_nham,npm:@js-utils-kit/valid@1.0.1,npm,benign,2025-12-06,1,0.1300,khong bat,6,34579,5,n_env_access n_urls max_line_len n_minified_files max_string_entropy
+bao_nham,npm:tesseract.js-core@7.0.0,npm,benign,2025-12-15,1,0.1300,khong bat,22,45262431,8,n_network n_urls n_long_base64 max_base64_len n_decode_calls max_line_len n_minified_files max_string_entropy
+bao_nham,pypi:zhpych@0.1.0,pypi,benign,2026-01-04,1,0.1300,khong bat,8,7213,4,has_setup_py n_urls max_line_len max_string_entropy
+bao_nham,npm:ldap-authentication@3.3.6,npm,benign,2025-10-12,1,0.1320,khong bat,23,64967,8,n_env_access n_urls n_long_base64 max_base64_len n_decode_calls max_line_len n_minified_files max_string_entropy
+bao_nham,npm:@napi-rs/image-wasm32-wasi@1.11.0,npm,benign,2025-07-07,1,0.1360,khong bat,7,8868453,7,n_network n_env_access n_urls n_long_base64 max_base64_len max_line_len max_string_entropy
+bao_nham,pypi:ksbanim@1.2.9,pypi,benign,2025-10-14,1,0.1360,bat,10,195118,7,has_setup_py n_process_exec n_network n_urls max_line_len n_minified_files max_string_entropy
+bao_nham,pypi:superclaude@4.0.8,pypi,benign,2025-08-23,1,0.1360,bat,137,955662,10,has_setup_py n_process_exec n_dynamic_eval n_network n_env_access n_sensitive_paths n_urls n_ip_literals max_line_len max_string_entropy
+bao_nham,pypi:sandbox-cli@0.2.41,pypi,benign,2025-10-13,1,0.1380,khong bat,37,155846,6,n_network n_env_access n_sensitive_paths n_urls max_line_len max_string_entropy
+bao_nham,pypi:jupyter-tigervnc-novnc-proxy@1.0.1,pypi,benign,2025-10-20,1,0.1380,khong bat,222,2477417,12,n_process_exec n_network n_env_access n_urls n_ip_literals n_long_base64 max_base64_len n_long_hex n_decode_calls max_line_len n_minified_files max_string_entropy
+bao_nham,pypi:pytango@10.1.2,pypi,benign,2026-01-10,1,0.1380,khong bat,385,7546991,12,n_process_exec n_dynamic_eval n_network n_env_access n_urls n_ip_literals n_long_base64 max_base64_len n_long_hex max_line_len n_minified_files max_string_entropy
+bao_nham,pypi:lamindb-setup@1.15.1,pypi,benign,2025-11-11,1,0.1400,bat,111,631412,11,n_process_exec n_dynamic_eval n_network n_env_access n_urls n_ip_literals n_long_base64 max_base64_len n_decode_calls max_line_len max_string_entropy
+bao_nham,pypi:python-cookietools@0.1.1,pypi,benign,2025-08-19,1,0.1400,khong bat,6,24814,4,n_network n_urls max_line_len max_string_entropy
+bao_nham,npm:quill-uploader@1.1.8,npm,benign,2025-12-17,1,0.1440,khong bat,19,742140,7,n_urls n_long_base64 max_base64_len n_decode_calls max_line_len n_minified_files max_string_entropy
+bao_nham,npm:@e-mc/request@0.13.0,npm,benign,2025-10-19,1,0.1480,khong bat,11,157856,6,n_process_exec n_env_access n_urls n_decode_calls max_line_len max_string_entropy
+bao_nham,npm:prettier-plugin-tailwindcss@0.7.1,npm,benign,2025-10-17,1,0.1480,bat,37,4648126,9,n_dynamic_eval n_network n_env_access n_urls max_base64_len n_decode_calls max_line_len n_minified_files max_string_entropy
+bao_nham,pypi:html2pdf4doc@0.0.31,pypi,benign,2025-12-31,1,0.1480,khong bat,9,230265,8,n_process_exec n_network n_urls max_base64_len n_decode_calls max_line_len n_minified_files max_string_entropy
+bao_nham,npm:@jasion66/ai-mcp-server@1.2.0,npm,benign,2025-10-29,1,0.1500,khong bat,8,19810,5,n_network n_env_access n_urls max_line_len max_string_entropy
+bao_nham,npm:@pithagon/hooks@0.1.0,npm,benign,2025-10-19,1,0.1600,khong bat,2,5789,3,n_urls max_line_len max_string_entropy
+bao_nham,pypi:omnimancer-cli@0.1.5,pypi,benign,2025-09-13,1,0.1600,bat,164,3598720,11,n_process_exec n_dynamic_eval n_network n_env_access n_sensitive_paths n_urls n_ip_literals max_base64_len n_decode_calls max_line_len max_string_entropy
+bao_nham,npm:longbridge-va@0.1.4,npm,benign,2025-11-05,1,0.1640,khong bat,50,296435,7,n_env_access n_urls n_long_base64 max_base64_len n_long_hex max_line_len max_string_entropy
+bao_nham,npm:@influxdata/influxdb3-client-browser@1.4.0,npm,benign,2025-09-15,1,0.1660,khong bat,19,3241636,10,n_dynamic_eval n_network n_env_access n_urls n_suspicious_hosts max_base64_len n_decode_calls max_line_len n_minified_files max_string_entropy
+bao_nham,pypi:pythonbible-wbs@0.0.2,pypi,benign,2026-01-01,1,0.1740,khong bat,10,35898190,3,max_line_len n_minified_files max_string_entropy
+bao_nham,pypi:python-flirt@0.9.10,pypi,benign,2026-01-08,1,0.1820,khong bat,33,5480740,5,max_base64_len n_long_hex max_line_len n_minified_files max_string_entropy
+bao_nham,npm:csvtojson@2.0.14,npm,benign,2025-10-29,1,0.1840,khong bat,73,355784,10,n_process_exec n_dynamic_eval n_network n_env_access n_urls max_base64_len n_decode_calls max_line_len n_minified_files max_string_entropy
+bao_nham,npm:@clerc/parser@1.1.1,npm,benign,2025-12-28,1,0.1840,khong bat,5,22899,5,n_urls max_base64_len max_line_len n_minified_files max_string_entropy
+bao_nham,pypi:opening-hours-py@1.1.4,pypi,benign,2025-11-15,1,0.1840,khong bat,102,2200100,5,n_process_exec n_network n_urls max_line_len max_string_entropy
+bao_nham,npm:@pragadanaveen/react-native-google-places-autocomplete-plus@1.0.0,npm,benign,2025-12-27,1,0.1940,khong bat,4,53924,4,n_network n_urls max_line_len max_string_entropy
+bao_nham,pypi:python-ldap@3.4.5,pypi,benign,2025-10-10,1,0.1940,khong bat,192,1827289,12,has_setup_py n_process_exec n_dynamic_eval n_network n_env_access n_urls n_ip_literals max_base64_len n_long_hex n_decode_calls max_line_len max_string_entropy
+bao_nham,pypi:fastapi-fullstack@0.1.1,pypi,benign,2025-12-21,1,0.1960,khong bat,221,829176,9,n_process_exec n_dynamic_eval n_network n_env_access n_sensitive_paths n_urls n_ip_literals max_line_len max_string_entropy
+bao_nham,npm:@valbuild/server@0.92.0,npm,benign,2026-01-30,1,0.1980,khong bat,25,818291,8,n_network n_env_access n_urls n_long_base64 max_base64_len n_decode_calls max_line_len max_string_entropy
+bao_nham,npm:parse5-parser-stream@8.0.0,npm,benign,2025-07-09,1,0.2000,khong bat,5,8976,4,n_network n_urls max_line_len max_string_entropy
+bao_nham,pypi:aggdraw@1.4.0,pypi,benign,2025-12-01,1,0.2000,khong bat,186,2019664,7,has_setup_py setup_py_dangerous_calls n_process_exec n_env_access n_urls max_line_len max_string_entropy
+bao_nham,npm:@stacksjs/iconify-cryptocurrency-color@0.0.1,npm,benign,2025-10-11,1,0.2020,khong bat,2,1927,3,n_urls max_line_len max_string_entropy
+bao_nham,pypi:dulwich@0.24.8,pypi,benign,2025-10-29,1,0.2020,khong bat,309,5147291,14,has_setup_py setup_py_dangerous_calls n_process_exec n_dynamic_eval n_network n_env_access n_sensitive_paths n_urls n_ip_literals max_base64_len n_long_hex n_decode_calls max_line_len max_string_entropy
+bao_nham,pypi:git-cliff@2.10.1,pypi,benign,2025-09-21,1,0.2020,khong bat,35,480798,0,
+bao_nham,npm:@igloo-ui/area-chart@2.0.2,npm,benign,2025-08-08,1,0.2080,khong bat,10,1261808,10,n_env_access n_urls n_ip_literals n_long_base64 max_base64_len n_long_hex n_decode_calls max_line_len n_minified_files max_string_entropy
+bao_nham,npm:create-docs-template@1.0.0,npm,benign,2026-01-23,1,0.2100,khong bat,10,7422,4,n_process_exec n_urls max_line_len max_string_entropy
+bao_nham,npm:@stacksjs/iconify-file-icons@0.2.0,npm,benign,2025-11-08,1,0.2100,khong bat,2,1765,3,n_urls max_line_len max_string_entropy
+bao_nham,pypi:librt@0.2.0,pypi,benign,2025-10-07,1,0.2120,khong bat,22,205396,6,has_setup_py setup_py_dangerous_calls setup_py_has_cmdclass n_process_exec max_line_len max_string_entropy
+bao_nham,npm:chirag-appwrite-cli@0.2.0,npm,benign,2026-01-07,1,0.2160,bat,341,7245537,13,n_process_exec n_dynamic_eval n_network n_env_access n_urls n_ip_literals n_long_base64 max_base64_len n_long_hex n_decode_calls max_line_len n_minified_files max_string_entropy
+bao_nham,pypi:lightningcss-cli@1.30.2,pypi,benign,2025-10-23,1,0.2380,bat,202,10612400,8,n_process_exec n_dynamic_eval n_network n_env_access n_urls max_base64_len max_line_len max_string_entropy
+bao_nham,pypi:flask-openapi3-elements@9.0.11,pypi,benign,2025-11-04,1,0.2440,bat,10,2403652,10,n_process_exec n_dynamic_eval n_network n_urls n_ip_literals max_base64_len n_decode_calls max_line_len n_minified_files max_string_entropy
+bao_nham,pypi:discord-py@2.6.0,pypi,benign,2025-08-18,1,0.2500,bat,173,3993391,13,has_setup_py setup_py_dangerous_calls n_process_exec n_dynamic_eval n_network n_env_access n_sensitive_paths n_urls n_suspicious_hosts max_base64_len n_decode_calls max_line_len max_string_entropy
+bao_nham,npm:shining-sjcl@1.0.3,npm,benign,2025-08-21,1,0.2580,khong bat,129,2284398,10,n_process_exec n_dynamic_eval n_network n_urls n_long_base64 max_base64_len n_long_hex n_decode_calls max_line_len max_string_entropy
+bao_nham,pypi:ruff-format@0.3.0,pypi,benign,2025-10-10,1,0.2600,khong bat,10,56574,0,
+bao_nham,pypi:aiopvapi@3.2.0,pypi,benign,2025-09-16,1,0.2660,khong bat,51,185098,11,has_setup_py setup_py_dangerous_calls setup_py_has_cmdclass n_process_exec n_dynamic_eval n_network n_urls n_ip_literals n_decode_calls max_line_len max_string_entropy
+bao_nham,npm:@napi-rs/blake-hash-freebsd-x64@1.3.5,npm,benign,2025-07-20,1,0.2680,khong bat,3,818116,2,max_line_len max_string_entropy
+bao_nham,npm:@blas0/upscaler@1.0.0,npm,benign,2025-12-18,1,0.2720,bat,23,2191839,11,n_process_exec n_dynamic_eval n_network n_env_access n_urls n_long_base64 max_base64_len n_decode_calls max_line_len n_minified_files max_string_entropy
+bao_nham,npm:strapi-auto-uuid-v5@1.0.2,npm,benign,2025-12-14,1,0.2740,bat,21,6559712,12,n_process_exec n_dynamic_eval n_env_access n_urls n_ip_literals n_long_base64 max_base64_len n_long_hex n_decode_calls max_line_len n_minified_files max_string_entropy
+bao_nham,pypi:sergio-ramirezlib@0.0.1,pypi,benign,2025-09-21,1,0.2860,khong bat,6,1111,1,max_line_len
+bao_nham,npm:vite-bundle-analyzer@1.2.4,npm,benign,2025-12-05,1,0.2920,khong bat,15,238180,11,n_process_exec n_network n_env_access n_urls n_long_base64 max_base64_len n_long_hex n_decode_calls max_line_len n_minified_files max_string_entropy
+bao_nham,npm:copy-paste@2.2.0,npm,benign,2025-07-13,1,0.2960,khong bat,12,17000,6,n_process_exec n_env_access n_urls n_decode_calls max_line_len max_string_entropy
+bao_nham,npm:@mieweb/ychart@1.0.1,npm,benign,2026-01-28,1,0.3040,khong bat,5,2052584,10,n_network n_env_access n_urls n_long_base64 max_base64_len n_long_hex n_decode_calls max_line_len n_minified_files max_string_entropy
+bao_nham,npm:prisma-arktype@2.5.0,npm,benign,2026-01-18,1,0.3100,khong bat,21,72735,4,has_install_script n_urls max_line_len max_string_entropy
+bao_nham,pypi:hadolint-coatl@2.14.0,pypi,benign,2025-09-22,1,0.3300,khong bat,10,9230,7,has_setup_py setup_py_has_cmdclass n_urls max_base64_len n_long_hex max_line_len max_string_entropy
+bao_nham,pypi:python-bin@0.0.3,pypi,benign,2025-08-19,1,0.3320,khong bat,10,8445,4,n_process_exec n_env_access max_line_len max_string_entropy
+bao_nham,npm:thunderclient-mcp@1.0.7,npm,benign,2025-07-26,1,0.3540,khong bat,16,42638,6,has_install_script n_process_exec n_network n_urls max_line_len max_string_entropy
+bao_nham,pypi:docksmith@0.0.0,pypi,benign,2025-10-09,1,0.3580,khong bat,10,40268,4,has_setup_py setup_py_dangerous_calls n_dynamic_eval max_line_len
+bao_nham,npm:@domhanak/serverless-workflow-standalone-editor@0.0.0,npm,benign,2025-08-27,1,0.3760,bat,23,15537434,15,n_process_exec n_dynamic_eval n_network n_env_access n_sensitive_paths n_urls n_ip_literals n_long_base64 max_base64_len n_long_hex n_decode_calls n_decoded_suspicious max_line_len n_minified_files max_string_entropy
+bao_nham,npm:npmw-sql-migrate@0.1.10,npm,benign,2026-01-05,1,0.3780,khong bat,4,4985,4,n_process_exec n_urls max_line_len max_string_entropy
+bao_nham,pypi:exar@1.0.0,pypi,benign,2025-08-18,1,0.3800,khong bat,4,1631,0,
+bao_nham,npm:@typespec/http-client-python@0.15.0,npm,benign,2025-08-06,1,0.3880,bat,504,2693258,10,has_install_script n_process_exec n_dynamic_eval n_network n_env_access n_urls n_long_base64 max_base64_len max_line_len max_string_entropy
+bao_nham,npm:@pixelgeniusid/node-abieos@4.0.2,npm,benign,2025-08-27,1,0.4600,bat,10,694856,5,has_install_script install_script_runs_file n_urls max_line_len max_string_entropy
+bao_nham,npm:clauditate@1.2.0,npm,benign,2025-07-28,1,0.5080,bat,30,266130,8,has_install_script install_script_runs_file n_process_exec n_network n_env_access n_urls max_line_len max_string_entropy
+bao_nham,npm:@mks2508/videopt@1.0.0,npm,benign,2025-09-20,1,0.5520,khong bat,7,119267,7,has_install_script n_process_exec n_dynamic_eval n_urls max_line_len n_minified_files max_string_entropy
+bao_nham,npm:@nuxt/nitro-server-nightly@0.0.0,npm,benign,2025-10-16,1,0.7560,khong bat,2,136,2,max_line_len max_string_entropy
+bo_sot,npm:ts-utils-dev@1.3.1,npm,malicious_intent,2026-03-23,2,0.0020,khong bat,5,61005,3,n_urls max_line_len max_string_entropy
+bo_sot,npm:malicius-pdf@1.0.4,npm,malicious_intent,2025-11-26,1,0.0020,khong bat,10,6598,3,n_urls max_line_len max_string_entropy
+bo_sot,pypi:spyware@1.0.5,pypi,malicious_intent,2023-05-25,1,0.0020,bat,55,1135376,7,has_setup_py setup_py_has_cmdclass n_process_exec n_urls max_base64_len max_line_len max_string_entropy
+bo_sot,npm:basic-pump-sdk@1.3.3,npm,malicious_intent,2025-09-04,1,0.0060,khong bat,30,41042,3,n_urls max_line_len max_string_entropy
+bo_sot,npm:@toptal@picasso-alert@3.0.40,npm,malicious_intent,2025-12-02,1,0.0160,khong bat,41,34903,4,n_urls max_base64_len max_line_len max_string_entropy
+bo_sot,pypi:herewalletbot@0.1.0,pypi,malicious_intent,2024-03-12,1,0.0340,khong bat,13,11825,4,has_setup_py n_urls max_line_len max_string_entropy
+bo_sot,pypi:ucap@3.6.1,pypi,malicious_intent,2024-06-13,1,0.0380,bat,52,138752,8,has_setup_py setup_py_dangerous_calls setup_py_has_cmdclass n_dynamic_eval n_network n_urls max_line_len max_string_entropy
+bo_sot,pypi:pingdomv3@1.0.0,pypi,malicious_intent,2024-03-30,1,0.0600,khong bat,8,4944,3,n_urls max_line_len max_string_entropy
+bo_sot,npm:react-icon-updater@1.0.6,npm,malicious_intent,2025-11-24,1,0.0660,khong bat,3,8177,3,n_urls max_line_len max_string_entropy
+bo_sot,npm:vaildator@13.15.18,npm,malicious_intent,2025-08-12,1,0.0660,bat,233,843513,9,n_network n_urls n_ip_literals max_base64_len n_long_hex n_decode_calls max_line_len n_minified_files max_string_entropy
+bo_sot,npm:grid-settings-align@14.1.1,npm,malicious_intent,2025-11-04,1,0.0820,khong bat,5,16124,4,n_dynamic_eval n_urls max_line_len max_string_entropy
+bo_sot,pypi:aiohttp-libscss@0.25.0,pypi,malicious_intent,2024-08-10,1,0.0900,bat,187,1575505,8,n_process_exec n_dynamic_eval n_network n_env_access n_urls n_decode_calls max_line_len max_string_entropy
