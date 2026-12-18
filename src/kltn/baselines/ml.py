@@ -81,43 +81,52 @@ def _log1p(x):
     return np.log1p(np.clip(x, 0, None))
 
 
-def make_model(name: str):
-    """Tra ve (ten phuong phap, mo hinh chua fit). Tham so co dinh, seed co dinh."""
+DEFAULT_PARAMS: dict[str, dict] = {
+    "lr": {"C": 1.0},
+    "rf": {"n_estimators": 500, "min_samples_leaf": 2, "max_features": "sqrt"},
+    "xgb": {"n_estimators": 400, "max_depth": 5, "learning_rate": 0.05},
+}
+
+
+def make_model(name: str, params: dict | None = None):
+    """Tra ve (ten phuong phap, mo hinh chua fit). ``params`` ghi de DEFAULT_PARAMS; seed co dinh."""
     from sklearn.ensemble import HistGradientBoostingClassifier, RandomForestClassifier
     from sklearn.linear_model import LogisticRegression
     from sklearn.pipeline import make_pipeline
     from sklearn.preprocessing import FunctionTransformer, StandardScaler
 
+    if name not in DEFAULT_PARAMS:
+        raise ValueError(f"mo hinh khong ho tro: {name}")
+    p = {**DEFAULT_PARAMS[name], **(params or {})}
     if name == "lr":
         return "ml_lr", make_pipeline(
             FunctionTransformer(_log1p),
             StandardScaler(),
-            LogisticRegression(class_weight="balanced", max_iter=5000, random_state=SEED),
+            LogisticRegression(C=p["C"], class_weight="balanced", max_iter=5000, random_state=SEED),
         )
     if name == "rf":
         return "ml_rf", RandomForestClassifier(
-            n_estimators=500,
-            min_samples_leaf=2,
+            n_estimators=p["n_estimators"],
+            min_samples_leaf=p["min_samples_leaf"],
+            max_features=p["max_features"],
             class_weight="balanced_subsample",
             n_jobs=-1,
             random_state=SEED,
         )
-    if name == "xgb":
-        try:
-            from xgboost import XGBClassifier
-        except ImportError:  # chua cai xgboost: dung gradient boosting cua scikit-learn
-            return "ml_hgb", HistGradientBoostingClassifier(random_state=SEED)
-        return "ml_xgb", XGBClassifier(
-            n_estimators=400,
-            max_depth=5,
-            learning_rate=0.05,
-            subsample=0.8,
-            colsample_bytree=0.8,
-            eval_metric="logloss",
-            n_jobs=2,
-            random_state=SEED,
-        )
-    raise ValueError(f"mo hinh khong ho tro: {name}")
+    try:
+        from xgboost import XGBClassifier
+    except ImportError:  # chua cai xgboost: dung gradient boosting cua scikit-learn
+        return "ml_hgb", HistGradientBoostingClassifier(random_state=SEED)
+    return "ml_xgb", XGBClassifier(
+        n_estimators=p["n_estimators"],
+        max_depth=p["max_depth"],
+        learning_rate=p["learning_rate"],
+        subsample=0.8,
+        colsample_bytree=0.8,
+        eval_metric="logloss",
+        n_jobs=2,
+        random_state=SEED,
+    )
 
 
 def choose_threshold(y: np.ndarray, score: np.ndarray) -> float:
@@ -177,10 +186,15 @@ def evidence(ds: Dataset, i: int, limit: int = 8) -> list[dict]:
 
 
 def run(
-    ds: Dataset, model_name: str, run_id: str, final: bool = False, importance: bool = True
+    ds: Dataset,
+    model_name: str,
+    run_id: str,
+    final: bool = False,
+    importance: bool = True,
+    params: dict | None = None,
 ) -> dict:
     """Fit tren train, chon nguong tren val, (tuy chon) danh gia test. Tra ve ket qua + predictions."""
-    method, model = make_model(model_name)
+    method, model = make_model(model_name, params)
     train, val, test = (ds.splits == s for s in ("train", "val", "test"))
     model.fit(ds.X[train], ds.y[train])
     score = model.predict_proba(ds.X)[:, 1]
@@ -188,6 +202,7 @@ def run(
     result = {
         "method": method,
         "run_id": run_id,
+        "params": {**DEFAULT_PARAMS[model_name], **(params or {})},
         "threshold": threshold,
         "n_features": len(ds.feature_names),
         "val": scoped_metrics(ds, val, score, threshold),
