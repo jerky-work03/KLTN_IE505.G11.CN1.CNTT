@@ -25,23 +25,59 @@ Mỗi prediction ghi `decision_rule` (chuỗi mô tả đủ bốn quy tắc), `
 
 `load_config(path)` đọc bốn trường dưới đây và báo `ConfigNotReady` khi còn trường `"UNSELECTED"`:
 
-| Trường | Giá trị |
-| --- | --- |
-| `threshold` | Số trong [0, 1] |
-| `below_threshold_rule` | `benign` hoặc `inconclusive` |
-| `llm_failure_status` | `inconclusive` hoặc `error` |
-| `ml_failure_rule` | `route_to_llm` hoặc `error` |
+| Trường | Giá trị cho phép | Đã chọn |
+| --- | --- | --- |
+| `threshold` | Số trong [0, 1] | `0.094` |
+| `below_threshold_rule` | `benign` hoặc `inconclusive` | `benign` |
+| `llm_failure_status` | `inconclusive` hoặc `error` | `inconclusive` |
+| `ml_failure_rule` | `route_to_llm` hoặc `error` | `route_to_llm` |
+
+Giá trị lấy từ `results/screening_threshold.json` (#48): ngưỡng lớn nhất giữ lại ít nhất 98% gói độc trên validation của `split_v1`. Mô hình ML là Random Forest trong `random_forest.toml` (#45). Một test kiểm tra hai file luôn khớp nhau.
 
 Thay đổi các trường này là thay đổi decision rule hybrid, cần cả hai người review (TEAM_RULES mục 6).
 
 ## Hàm chính
 
 - `run_pipeline(ml_predictions, config, call_llm, run_id)`: quyết định từng gói, chỉ gọi `call_llm` cho gói được chuyển. `call_llm` nhận prediction ML và trả `LLMOutcome`; `LLMOutcome.from_result(result, verdict)` dựng từ `LLMClient` và `kltn.llm.runner.interpret`.
-- `summarize(predictions, labels)`: recall toàn luồng, FPR, precision, coverage, tỉ lệ gọi LLM, token và chi phí. Mẫu độc chưa được phát hiện luôn tính là bỏ sót và được tách theo nguyên nhân: dưới ngưỡng, ML lỗi không chuyển, LLM kết luận lành tính, LLM không kết luận. Nhãn chỉ dùng ở đây, không dùng khi quyết định.
+- `summarize(predictions, labels)`: recall toàn luồng, FPR, precision, F1, coverage, tỉ lệ gọi LLM, token và chi phí. Mẫu độc chưa được phát hiện luôn tính là bỏ sót và được tách theo nguyên nhân: dưới ngưỡng, ML lỗi không chuyển, LLM kết luận lành tính, LLM không kết luận. Gói lành tính chưa có kết luận không tính vào FPR mà đếm ở `benign_undecided`, cùng quy ước với bảng GuardDog và ML. Nhãn chỉ dùng ở đây, không dùng khi quyết định.
 - `routing_curve(ml_predictions, labels, thresholds)`: với mỗi ngưỡng, số gói chuyển LLM và tỉ lệ gói độc được chuyển. Tỉ lệ này là trần recall của hybrid ở ngưỡng đó. Chỉ dùng trên validation để hỗ trợ #48.
 
-## Phụ thuộc còn thiếu
+## Cách chạy
 
-- Prediction ML (#35, #36): mỗi gói cần `sample_id`, `status`, `score` trong [0, 1] (càng cao càng nghi độc) và `run_id`.
-- Ngưỡng và quy tắc (#48), chọn trên validation sau khi chốt cách chia tập (#27).
-- Script chạy hybrid trên một tập cụ thể sẽ thêm khi có hai đầu vào trên.
+`scripts/run_hybrid.py` có hai bước. Bước `score` cần scikit-learn và `features.csv`; bước `run` chạy trên VM vì cần archive, với `GEMINI_API_KEY` trong môi trường hoặc `.env`.
+
+```bash
+export PYTHONPATH=src
+python scripts/run_hybrid.py score --features data/processed/features.csv \
+  --out ~/kltn-runs/<run>/ml_scores_val.jsonl
+python scripts/run_hybrid.py run --scores ~/kltn-runs/<run>/ml_scores_val.jsonl \
+  --jobs ~/kltn-runs/guarddog-batch-6000-20261207/jobs.json \
+  --strategy zero_shot --out-dir ~/kltn-runs/<run> --operator <tên>
+```
+
+- `--dry-run` chỉ đếm số gói chuyển LLM. `--limit N` chạy N gói, chọn theo hash của `sample_id`, không theo nhãn hay điểm.
+- Không dùng prediction của `train_ml.py`, vì script đó chạy tham số mặc định chứ không phải tham số đã chọn ở #45.
+- Điểm ML được làm tròn 6 chữ số như ngưỡng. Trên validation có 3 gói nằm đúng ngưỡng 0,094; sai số dấu phẩy động khi cộng các cây song song có thể đổi nhánh của chúng.
+- Hết quota ngày hoặc chạm `max_cost_usd` thì script dừng với exit code 3 và chưa ghi prediction. Chạy lại cùng lệnh sẽ dùng lại câu trả lời đã có. `max_cost_usd` tính cho mỗi lần chạy lệnh, không cộng dồn các lần.
+- Archive được kiểm tra SHA-256 trước khi đọc. Archive thiếu, sai hash hoặc không có file để đưa vào prompt được tính là lỗi tầng LLM.
+- Tập test bị khóa: cần `--final`, và `--strategy` phải trùng với `prompt` đã chọn trong `llm.toml`.
+
+| File output | Nội dung |
+| --- | --- |
+| `run_config.json` | Quy tắc, model, commit, hash của mọi đầu vào |
+| `llm_results.jsonl` | Câu trả lời LLM từng gói, dùng để chạy tiếp |
+| `calls.jsonl` | Log của `LLMClient`, chỉ có hash prompt |
+| `predictions.jsonl`, `summary.json` | Kết luận từng gói và chỉ số chung, npm, PyPI |
+
+Output nằm ngoài Git vì bằng chứng của LLM có thể mô tả mã độc.
+
+## Đã kiểm tra trên VM (21/12/2026)
+
+- Định tuyến toàn bộ validation: 689/1.205 gói chuyển LLM, giữ 595/607 gói độc, trùng với #48.
+- Chạy thử với Gemini thật trên 12 gói validation (`hybrid-smoke-20261221-zero_shot` và `hybrid-smoke-20261221-static_evidence`): mỗi kiểu prompt gọi LLM 5 gói, cả 5 trả lời hợp lệ. 12 gói quá ít để kết luận về độ chính xác.
+
+## Còn lại
+
+- Chọn kiểu prompt trên validation (#46), sau khi xong thay đổi bộ chọn file mà Nhu đề xuất ở PR #19. Thay đổi đó làm prompt khác đi, nên câu trả lời đã lưu không dùng lại được.
+- `few_shot` chưa hỗ trợ trong script: cần ví dụ từ tập train đã kiểm tra tay.
+- Recall của pipeline không vượt quá 98,0% trên validation, vì 12 gói độc nằm dưới ngưỡng.
