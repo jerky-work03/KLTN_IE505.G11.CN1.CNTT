@@ -219,6 +219,9 @@ def _ratio(part: int, whole: int) -> float | None:
 def summarize(predictions: Sequence[Mapping], labels: Mapping[str, str]) -> dict:
     """Whole-pipeline numbers; undecided or skipped malicious packages count as missed.
 
+    Undecided benign packages are left out of FPR and counted in ``benign_undecided``, the same
+    convention as the GuardDog and ML comparisons.
+
     ``labels`` maps sample_id to the evaluation label. Packages with an unknown or missing
     label are counted but left out of recall, FPR and precision.
     """
@@ -229,6 +232,7 @@ def summarize(predictions: Sequence[Mapping], labels: Mapping[str, str]) -> dict
     benign = [p for p in predictions if labels.get(p["sample_id"]) == Label.BENIGN]
     detected = [p for p in malicious if p["status"] == PredictionStatus.MALICIOUS]
     false_pos = [p for p in benign if p["status"] == PredictionStatus.MALICIOUS]
+    true_neg = [p for p in benign if p["status"] == PredictionStatus.BENIGN]
     flagged = [p for p in predictions if p["status"] == PredictionStatus.MALICIOUS
                and labels.get(p["sample_id"]) in (Label.MALICIOUS, Label.BENIGN)]
     missed = [p for p in malicious if p["status"] != PredictionStatus.MALICIOUS]
@@ -241,8 +245,10 @@ def summarize(predictions: Sequence[Mapping], labels: Mapping[str, str]) -> dict
         "labeled": {"malicious": len(malicious), "benign": len(benign),
                     "unlabeled": total - len(malicious) - len(benign)},
         "recall": _ratio(len(detected), len(malicious)),
-        "fpr": _ratio(len(false_pos), len(benign)),
+        "fpr": _ratio(len(false_pos), len(false_pos) + len(true_neg)),
+        "benign_undecided": len(benign) - len(false_pos) - len(true_neg),
         "precision": _ratio(len(detected), len(flagged)),
+        "f1": _ratio(2 * len(detected), len(flagged) + len(malicious)),
         "missed_malicious": {
             "below_threshold": sum(1 for p in missed if p["route"] == ROUTE_BELOW),
             "ml_failure_not_routed": sum(1 for p in missed if p["route"] == ROUTE_ML_FAILURE

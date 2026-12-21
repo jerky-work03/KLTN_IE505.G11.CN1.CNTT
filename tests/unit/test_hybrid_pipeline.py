@@ -1,6 +1,8 @@
 """Hybrid routing and decision rules (task #49). No model, archive or API is used."""
 
+import json
 import math
+from pathlib import Path
 
 import pytest
 
@@ -20,6 +22,7 @@ from kltn.hybrid.pipeline import (
 from kltn.llm.client import LLMResult
 from kltn.llm.runner import interpret
 
+ROOT = Path(__file__).resolve().parents[2]
 CFG = HybridConfig(threshold=0.3, below_threshold_rule="benign",
                    llm_failure_status="inconclusive", ml_failure_rule="route_to_llm")
 
@@ -51,11 +54,18 @@ def test_config_name_records_every_rule():
                         "ml_failure=route_to_llm")
 
 
-def test_repo_config_is_not_ready_until_rules_are_chosen():
-    from pathlib import Path
-    path = Path(__file__).resolve().parents[2] / "configs" / "experiments" / "hybrid.toml"
+def test_unselected_config_does_not_run(tmp_path):
+    path = tmp_path / "hybrid.toml"
+    path.write_text('threshold = "UNSELECTED"\n', encoding="utf-8")
     with pytest.raises(ConfigNotReady, match="threshold"):
         load_config(path)
+
+
+def test_repo_config_matches_the_decision_made_on_validation():
+    decision = json.loads((ROOT / "results/screening_threshold.json").read_text("utf-8"))
+    config = load_config(ROOT / "configs/experiments/hybrid.toml")
+    assert config == HybridConfig(**{name: decision[name] for name in (
+        "threshold", "below_threshold_rule", "llm_failure_status", "ml_failure_rule")})
 
 
 def test_load_config_reads_selected_values(tmp_path):
@@ -186,6 +196,10 @@ def test_summarize_counts_every_missed_malicious_package():
     assert summary["recall"] == 0.25
     assert summary["fpr"] == 0.5
     assert summary["precision"] == 0.5
+    assert summary["f1"] == round(2 / 6, 4)
+    held = decide(_ml("b_fail", 0.9), CFG, _llm("error", "timeout"), "run-1")
+    with_failure = summarize([*predictions, held], {**labels, "b_fail": "benign"})
+    assert (with_failure["fpr"], with_failure["benign_undecided"]) == (0.5, 1)
     assert summary["coverage"] == round(6 / 7, 4)
     assert summary["missed_malicious"] == {"below_threshold": 1, "ml_failure_not_routed": 0,
                                            "llm_benign": 1, "llm_undecided": 1}
