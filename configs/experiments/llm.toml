@@ -3,12 +3,12 @@ method = "llm"
 provider = "gemini"
 model = "gemini-3.5-flash-lite"  # model đã chạy pilot llm-pilot-20261217b (#41)
 prompt = "UNSELECTED"  # chọn trên validation, không chọn từ pilot
-file_selector = "selector-v1"  # kltn.llm.selector, dùng chung cho cả ba kiểu prompt
+file_selector = "selector-v2"  # kltn.llm.selector, dùng chung cho cả ba kiểu prompt
 api_key_env = "GEMINI_API_KEY"  # key nằm trong .env, không bao giờ trong git
 temperature = 0.0
 max_output_tokens = 1024
 
-# Các giới hạn dưới đây là đúng giá trị pilot đã dùng; lý do nằm ở docs/llm-pilot.md.
+# Pilot dùng selector-v1. Các giới hạn dưới đây là đúng giá trị pilot đã dùng; lý do nằm ở docs/llm-pilot.md.
 [selector]
 max_tokens = 12000
 max_file_tokens = 4000
