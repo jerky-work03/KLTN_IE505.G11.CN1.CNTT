@@ -20,4 +20,4 @@
 - Key gửi qua header `x-goog-api-key`, không nằm trong URL; thông báo lỗi không chứa key hay prompt.
 - Token "thinking" được cộng vào output token vì được tính phí.
 - Phần `thought` của model không được trả về như câu trả lời.
-- Tên model, giá và `max_cost_usd` là placeholder trong `configs/experiments/llm.toml` cho đến khi pilot (#41); điền giá theo trang giá hiện hành của Google trước khi bật giới hạn chi phí.
+- Tên model, giá và `max_cost_usd` nằm trong `configs/experiments/llm.toml`, lấy theo pilot (#41) và trang giá của Google ngày 21/12/2026. Kiểm tra lại giá trước khi chạy ở paid tier.

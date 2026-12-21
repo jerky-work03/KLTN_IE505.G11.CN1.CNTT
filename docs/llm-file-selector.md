@@ -17,7 +17,7 @@ Loại hẳn (có ghi lý do): lockfile, file không phải mã, file nhị phâ
 
 ## Giới hạn và ghi nhận
 
-- Mặc định (tạm, chốt sau pilot #41): 12.000 token cho cả gói, 4.000 token mỗi file, mỗi dòng tối đa 2.000 ký tự.
+- Mặc định (giữ nguyên sau pilot #41): 12.000 token cho cả gói, 4.000 token mỗi file, mỗi dòng tối đa 2.000 ký tự.
 - Ước lượng token: 1 token cho 3 byte UTF-8, thiên về đếm dư. Khi đã chọn model, truyền tokenizer thật qua `count_tokens`.
 - File quá dài giữ phần đầu và phần cuối, có dòng ghi số ký tự bị bỏ. Dòng quá dài bị cắt kèm số ký tự thừa.
 - `Selection` ghi file đã chọn, file bị bỏ kèm lý do (`budget`, `lockfile`, `not_code`, `binary_or_unread`, `empty`), tỉ lệ byte được đưa vào (`coverage`), cờ archive bị cắt hoặc lỗi, và `digest` (hash nội dung model sẽ thấy) dùng làm khóa cache và ghi log.
