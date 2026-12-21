@@ -45,7 +45,7 @@ Không log nào chứa prompt hay câu trả lời, vì prompt chứa mã nguồ
 
 ## Kết quả run `llm-pilot-20261217b` (17/12/2026)
 
-Model `gemini-3.5-flash-lite`, 50 gói (13 npm độc, 13 npm lành tính, 12 PyPI độc, 12 PyPI lành tính), tất cả thuộc train của `split_v1`. 100/100 request có câu trả lời hợp lệ, 1 lần retry, không bị rate limit. `pilot_config.json` ghi `project_commit=UNRECORDED` vì code được chép lên VM không kèm Git; SHA-256 của script nằm trong `script.sha256` (tính trên bản CRLF của Windows).
+Model `gemini-3.5-flash-lite`, 50 gói (13 npm độc, 13 npm lành tính, 12 PyPI độc, 12 PyPI lành tính), tất cả thuộc train của `split_v1`. 100/100 request có câu trả lời hợp lệ, 1 lần retry, không bị rate limit. Code đã chạy là commit `c658178`: `pilot_config.json` ghi `project_commit=UNRECORDED` vì code được chép lên VM không kèm Git, nên commit được đối chiếu lại ngày 21/12/2026 bằng SHA-256 của `pilot_llm.py` (`script.sha256`), của các module `kltn` mà script dùng và của hai manifest (bản CRLF của Windows), tất cả đều khớp.
 
 | Mỗi request | `zero_shot` | `static_evidence` |
 |---|---|---|
@@ -94,3 +94,16 @@ Giá paid tier (Standard) của `gemini-3.5-flash-lite` xem ngày 21/12/2026: 0,
 | Validation và test (2.435 gói) | 4.870 | 10,52 USD | 10 ngày |
 
 Ước lượng dùng token trung bình của pilot, chưa gồm `few_shot` và retry. Pilot lấy các gói sớm nhất và chia đều bốn nhóm, nên chi phí thật có thể lệch. Chạy validation và test trong cùng một run sẽ vượt `max_cost_usd`; tách thành hai run.
+
+### Chi phí khi sàng lọc bằng ML trước (cho #49, #51)
+
+Ngưỡng ML 0,094 của #48 chuyển 689/1.205 gói validation (57,2%) sang LLM (`results/screening_threshold.json`). Bảng dưới giả định tập test có cùng tỉ lệ; số thật chỉ biết khi chạy.
+
+| Tập test (1.230 gói) | Gửi mọi gói cho LLM | Sàng lọc bằng ML trước |
+|---|---|---|
+| Gói gửi LLM | 1.230 | khoảng 703 |
+| Một kiểu prompt | 2,58 đến 2,74 USD | 1,47 đến 1,56 USD |
+| Hai kiểu prompt | 5,31 USD | 3,04 USD |
+| Thời gian ở free tier, hai kiểu prompt | 5 ngày | 3 ngày |
+
+Trên validation, phần lớn gói vượt ngưỡng là gói độc (595/689), và gói độc trong pilot ngắn hơn gói lành tính. Vì vậy chi phí thật của cách sàng lọc trước có thể thấp hơn bảng này.
