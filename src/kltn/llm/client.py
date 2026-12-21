@@ -12,7 +12,8 @@ Rules of the project contract that this module enforces:
 - the call log keeps a SHA-256 of the prompt, never the prompt or the answer, because
   prompts contain source code from malicious packages.
 
-Default timeout, retry and cost values are placeholders until the pilot (task #41) fixes them.
+Timeout and retry defaults are the values used by the pilot (task #41); they, the price and the
+cost cap are recorded in ``configs/experiments/llm.toml``.
 """
 
 from __future__ import annotations
