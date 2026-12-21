@@ -14,7 +14,7 @@
 | Thiếu số token | Cuộc gọi vẫn thành công nhưng không tính được chi phí; đếm ở `usage.usage_unknown_calls` để trần chi phí không bị bỏ qua âm thầm |
 | Log | JSONL mỗi lần gọi: model, SHA-256 của prompt, token, latency (gồm cả thời gian chờ retry), số retry, chi phí, lỗi. Không ghi prompt và câu trả lời vì prompt chứa mã nguồn của gói độc hại |
 
-`temperature` mặc định 0. Timeout, số retry, backoff và hạn mức chi phí trong `ClientConfig` mới là giá trị tạm; chốt sau pilot (task #41) rồi ghi vào `configs/experiments/llm.toml`.
+`temperature` mặc định 0. Timeout, số retry, giá và hạn mức chi phí lấy từ pilot (task #41) và ghi trong `configs/experiments/llm.toml`; xem [llm-pilot.md](llm-pilot.md). `max_cost_usd` mặc định tắt trong `ClientConfig`, runner phải truyền giá trị từ config.
 
 ## Ví dụ
 

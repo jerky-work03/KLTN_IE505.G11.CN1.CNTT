@@ -61,6 +61,36 @@ Model `gemini-3.5-flash-lite`, 50 gói (13 npm độc, 13 npm lành tính, 12 Py
 | PyPI độc | 3.332 | 0,82 | 5 |
 | PyPI lành tính | 10.344 | 0,30 | 12 |
 
-Ước lượng cho #46 với hai chiến lược trên: tập test (1.230 mẫu) cần 2.460 request, khoảng 5 ngày ở 500 RPD; validation và test (2.435 mẫu) cần 4.870 request, khoảng 10 ngày. Chưa gồm `few_shot`. Giá chưa được chốt: kiểm tra trang giá của Google trước khi điền `llm.toml`.
+Ước lượng cho #46 với hai chiến lược trên: tập test (1.230 mẫu) cần 2.460 request, khoảng 5 ngày ở 500 RPD; validation và test (2.435 mẫu) cần 4.870 request, khoảng 10 ngày. Chưa gồm `few_shot`.
 
 Hạn chế: 25 gói độc chỉ thuộc 11 cụm gần trùng và là các gói sớm nhất, nên run này không dùng để kết luận về độ chính xác.
+
+## Giá trị chốt từ pilot
+
+Ghi trong `configs/experiments/llm.toml`. Tất cả giới hạn giữ đúng giá trị pilot đã dùng, nên số đo ở trên áp dụng trực tiếp cho #46.
+
+| Tham số | Giá trị | Căn cứ |
+|---|---|---|
+| Model | `gemini-3.5-flash-lite` | 100/100 request có câu trả lời hợp lệ |
+| Ngân sách token mỗi gói | 12.000 (tối đa 4.000 mỗi file) | Request lớn nhất 14.218 token; ở 4,5 giây mỗi request là khoảng 190.000 token/phút, dưới giới hạn 250.000. Tăng gấp đôi sẽ có thể vượt giới hạn này |
+| `max_output_tokens` | 1.024 | Câu trả lời dài nhất 223 token |
+| Timeout | 60 giây | Độ trễ lớn nhất 8,0 giây |
+| Số lần thử lại | 3 | 1 lần thử lại trong 100 request |
+| `max_cost_usd` | 8,0 mỗi run | Khoảng 1,5 lần chi phí ước lượng của #46 trên tập test |
+
+`prompt` vẫn `UNSELECTED`: kiểu prompt được chọn trên validation, không chọn từ pilot.
+
+Đổi lại của ngân sách 12.000 token là độ phủ thấp ở gói lớn (PyPI lành tính 0,30). Mã độc nằm ngoài phần được chọn sẽ không được LLM thấy, nên kết quả #46 phải báo cáo kèm độ phủ.
+
+## Ước lượng chi phí cho #46
+
+Giá paid tier (Standard) của `gemini-3.5-flash-lite` xem ngày 21/12/2026: 0,30 USD cho 1 triệu token đầu vào và 2,50 USD cho 1 triệu token đầu ra. Free tier không tính phí nhưng dữ liệu gửi lên có thể được Google dùng để cải thiện sản phẩm; paid tier thì không. Nguồn: https://ai.google.dev/gemini-api/docs/pricing.
+
+| Phạm vi, hai kiểu prompt | Request | Chi phí ở paid tier | Thời gian ở free tier (500 RPD) |
+|---|---|---|---|
+| Tập con 300 gói | 600 | 1,30 USD | 2 ngày |
+| Tập con 500 gói | 1.000 | 2,16 USD | 2 ngày |
+| Tập test (1.230 gói) | 2.460 | 5,31 USD | 5 ngày |
+| Validation và test (2.435 gói) | 4.870 | 10,52 USD | 10 ngày |
+
+Ước lượng dùng token trung bình của pilot, chưa gồm `few_shot` và retry. Pilot lấy các gói sớm nhất và chia đều bốn nhóm, nên chi phí thật có thể lệch. Chạy validation và test trong cùng một run sẽ vượt `max_cost_usd`; tách thành hai run.
