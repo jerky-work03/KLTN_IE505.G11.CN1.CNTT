@@ -49,6 +49,7 @@ from kltn.hybrid.pipeline import (
     run_pipeline,
     summarize,
 )
+from kltn.llm.selector import SELECTOR_VERSION
 
 STRATEGIES = ("zero_shot", "static_evidence")  # few_shot can vi du da cham tay tu train
 STOP_REASONS = ("rate_limited", "budget_exceeded")
@@ -287,6 +288,10 @@ def _asker(args: argparse.Namespace, llm: dict, jobs: Mapping[str, dict], store:
 def run_command(args: argparse.Namespace) -> int:
     config: HybridConfig = load_config(args.hybrid_config)
     llm = tomllib.loads(args.llm_config.read_text(encoding="utf-8"))
+    if llm["file_selector"] != f"selector-v{SELECTOR_VERSION}":
+        print(f"llm.toml ghi {llm['file_selector']} nhung code la selector-v{SELECTOR_VERSION}.",
+              file=sys.stderr)
+        return 2
     scores = read_jsonl(args.scores.expanduser())
     parts = {r["split"] for r in scores}
     if len(parts) != 1:
@@ -316,7 +321,8 @@ def run_command(args: argparse.Namespace) -> int:
     run_config = {
         "run_id": out.name, "mode": "partial" if args.limit else "full", "part": part,
         "limit": args.limit, "strategy": args.strategy, "decision_rule": config.name,
-        "model": llm["model"], "scores_sha256": sha256_file(args.scores.expanduser()),
+        "model": llm["model"], "file_selector": llm["file_selector"],
+        "scores_sha256": sha256_file(args.scores.expanduser()),
         "split_sha256": sha256_file(args.split),
         "hybrid_config_sha256": sha256_file(args.hybrid_config),
         "llm_config_sha256": sha256_file(args.llm_config),

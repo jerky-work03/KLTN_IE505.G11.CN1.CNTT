@@ -145,6 +145,18 @@ def test_output_dir_belongs_to_one_configuration(setup):
     assert hybrid.main([*argv, "--limit", "2"]) == 2
 
 
+def test_run_config_records_the_selector_and_rejects_another_version(setup):
+    tmp_path, argv, calls, _ = setup
+    assert hybrid.main(argv) == 0
+    saved = json.loads((tmp_path / "out/run_config.json").read_text())
+    assert saved["file_selector"] == f"selector-v{hybrid.SELECTOR_VERSION}"
+    llm = tmp_path / "llm.toml"
+    source = (_ROOT / "configs/experiments/llm.toml").read_text(encoding="utf-8")
+    llm.write_text(source.replace(saved["file_selector"], "selector-v0"), encoding="utf-8")
+    assert hybrid.main([*argv[:-1], str(tmp_path / "other"), "--llm-config", str(llm)]) == 2
+    assert len(calls) == 1
+
+
 def test_test_split_stays_locked_without_final_and_a_selected_prompt(setup):
     tmp_path, argv, calls, scores = setup
     scores.write_text(scores.read_text().replace('"val"', '"test"'), encoding="utf-8")
