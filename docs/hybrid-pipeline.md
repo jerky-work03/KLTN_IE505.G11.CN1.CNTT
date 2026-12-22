@@ -64,11 +64,13 @@ python scripts/run_hybrid.py run --scores ~/kltn-runs/<run>/ml_scores_val.jsonl 
 
 | File output | Nội dung |
 | --- | --- |
-| `run_config.json` | Quy tắc, model, commit, hash của mọi đầu vào |
+| `run_config.json` | Quy tắc, model, `file_selector`, commit, hash của mọi đầu vào |
 | `llm_results.jsonl` | Câu trả lời LLM từng gói, dùng để chạy tiếp |
 | `calls.jsonl` | Log của `LLMClient`, chỉ có hash prompt |
 | `predictions.jsonl` | Kết luận từng gói |
 | `summary.json` | Chỉ số chung, npm, PyPI và `total_spend` |
+
+Báo cáo phải nêu `file_selector` cùng kết quả của mọi kiểu prompt, kể cả `zero_shot`: selector-v2 chọn file theo dấu hiệu tĩnh nên ảnh hưởng tới nội dung `zero_shot` thấy (xem [llm-file-selector.md](llm-file-selector.md)). Script dừng nếu phiên bản trong `llm.toml` khác với code.
 
 Bảng kết quả luôn ghi số gói lành tính chưa kết luận (`benign_undecided`) cạnh FPR, vì FPR không tính các gói đó.
 
@@ -76,13 +78,15 @@ Chi phí cho #47 lấy từ `total_spend`: cộng mọi lần gọi trong `calls
 
 Output nằm ngoài Git vì bằng chứng của LLM có thể mô tả mã độc.
 
-## Đã kiểm tra trên VM (21/12/2026)
+## Đã kiểm tra trên VM (21 và 22/12/2026)
 
 - Định tuyến toàn bộ validation: 689/1.205 gói chuyển LLM, giữ 595/607 gói độc, trùng với #48.
-- Chạy thử với Gemini thật trên 12 gói validation (`hybrid-smoke-20261221-zero_shot` và `hybrid-smoke-20261221-static_evidence`): mỗi kiểu prompt gọi LLM 5 gói, cả 5 trả lời hợp lệ. 12 gói quá ít để kết luận về độ chính xác.
+- Chạy thử với Gemini thật trên 12 gói validation, selector-v2 (`hybrid-smoke-20261222-zero_shot` và `hybrid-smoke-20261222-static_evidence`): mỗi kiểu prompt gọi LLM 5 gói, cả 5 trả lời hợp lệ. 12 gói quá ít để kết luận về độ chính xác.
+- Hai run `hybrid-smoke-20261221-*` dùng selector-v1, đã được thay bằng hai run trên. Kết luận của 12 gói giống nhau ở hai phiên bản.
 
 ## Còn lại
 
-- Chọn kiểu prompt trên validation (#46), sau khi xong thay đổi bộ chọn file mà Nhu đề xuất ở PR #19. Thay đổi đó làm prompt khác đi, nên câu trả lời đã lưu không dùng lại được.
-- `few_shot` chưa hỗ trợ trong script: cần ví dụ từ tập train đã kiểm tra tay.
+- Chọn kiểu prompt trên validation (T46). Selector-v2 đã merge (PR #31), nên T46 có thể bắt đầu với `zero_shot` và `static_evidence`.
+- `few_shot` chưa hỗ trợ trong script: chờ hai người duyệt 4 ví dụ từ tập train (phiếu ngày 22/12/2026).
+- T50 cần thêm baseline LLM-only trên một tập con 300–500 gói dùng chung cho mọi phương án.
 - Recall của pipeline không vượt quá 98,0% trên validation, vì 12 gói độc nằm dưới ngưỡng.
