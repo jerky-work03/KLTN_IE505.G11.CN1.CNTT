@@ -105,6 +105,33 @@ def test_quota_stop_writes_no_predictions_and_resumes(setup, monkeypatch):
     assert hybrid.main(argv) == 0 and len(calls) == 1
 
 
+def test_cost_cap_and_total_cover_every_resumed_run(setup):
+    tmp_path, argv, calls, _ = setup
+    out = tmp_path / "out"
+    out.mkdir()
+    earlier = {"ok": True, "retry_count": 1, "input_tokens": 10, "output_tokens": 1,
+               "cost_usd": 7.5}
+    hybrid.write_jsonl(out / "calls.jsonl", [earlier])
+    assert hybrid.main(argv) == 0
+    spend = json.loads((out / "summary.json").read_text())["total_spend"]
+    assert (spend["calls"], spend["retries"]) == (2, 1)
+    assert spend["cost_usd"] == pytest.approx(7.50055)
+
+    (out / "llm_results.jsonl").unlink()
+    (out / "predictions.jsonl").unlink()
+    hybrid.write_jsonl(out / "calls.jsonl", [{**earlier, "cost_usd": 8.0}])
+    assert hybrid.main(argv) == 3
+    assert len(calls) == 1 and not (out / "predictions.jsonl").exists()
+
+
+def test_table_shows_undecided_benign_next_to_fpr():
+    scope = {"precision": 1.0, "recall": 0.8, "f1": 0.8889, "fpr": None, "benign_undecided": 3,
+             "labeled": {"benign": 7}, "routed_to_llm": 5, "samples": 12}
+    header, _, row = hybrid.format_table({"all": scope}).splitlines()
+    assert "FPR | Lanh tinh chua ket luan" in header
+    assert "| - | 3/7 | 5/12 |" in row
+
+
 def test_changed_archive_is_not_sent(setup):
     tmp_path, argv, calls, _ = setup
     (tmp_path / "a.tgz.zip").write_bytes(b"changed")

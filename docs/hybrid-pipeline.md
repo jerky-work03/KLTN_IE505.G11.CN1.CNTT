@@ -58,7 +58,7 @@ python scripts/run_hybrid.py run --scores ~/kltn-runs/<run>/ml_scores_val.jsonl 
 - `--dry-run` chỉ đếm số gói chuyển LLM. `--limit N` chạy N gói, chọn theo hash của `sample_id`, không theo nhãn hay điểm.
 - Không dùng prediction của `train_ml.py`, vì script đó chạy tham số mặc định chứ không phải tham số đã chọn ở #45.
 - Điểm ML được làm tròn 6 chữ số như ngưỡng. Trên validation có 3 gói nằm đúng ngưỡng 0,094; sai số dấu phẩy động khi cộng các cây song song có thể đổi nhánh của chúng.
-- Hết quota ngày hoặc chạm `max_cost_usd` thì script dừng với exit code 3 và chưa ghi prediction. Chạy lại cùng lệnh sẽ dùng lại câu trả lời đã có. `max_cost_usd` tính cho mỗi lần chạy lệnh, không cộng dồn các lần.
+- Hết quota ngày hoặc chạm `max_cost_usd` thì script dừng với exit code 3 và chưa ghi prediction. Chạy lại cùng lệnh sẽ dùng lại câu trả lời đã có. `max_cost_usd` tính cộng dồn mọi lần chạy trong cùng thư mục output.
 - Archive được kiểm tra SHA-256 trước khi đọc. Archive thiếu, sai hash hoặc không có file để đưa vào prompt được tính là lỗi tầng LLM.
 - Tập test bị khóa: cần `--final`, và `--strategy` phải trùng với `prompt` đã chọn trong `llm.toml`.
 
@@ -67,7 +67,12 @@ python scripts/run_hybrid.py run --scores ~/kltn-runs/<run>/ml_scores_val.jsonl 
 | `run_config.json` | Quy tắc, model, commit, hash của mọi đầu vào |
 | `llm_results.jsonl` | Câu trả lời LLM từng gói, dùng để chạy tiếp |
 | `calls.jsonl` | Log của `LLMClient`, chỉ có hash prompt |
-| `predictions.jsonl`, `summary.json` | Kết luận từng gói và chỉ số chung, npm, PyPI |
+| `predictions.jsonl` | Kết luận từng gói |
+| `summary.json` | Chỉ số chung, npm, PyPI và `total_spend` |
+
+Bảng kết quả luôn ghi số gói lành tính chưa kết luận (`benign_undecided`) cạnh FPR, vì FPR không tính các gói đó.
+
+Chi phí cho #47 lấy từ `total_spend`: cộng mọi lần gọi trong `calls.jsonl`, kể cả lần chạy tiếp và lần gọi lại. `cost_usd` trong `scopes` chỉ tính câu trả lời được dùng cho từng gói.
 
 Output nằm ngoài Git vì bằng chứng của LLM có thể mô tả mã độc.
 

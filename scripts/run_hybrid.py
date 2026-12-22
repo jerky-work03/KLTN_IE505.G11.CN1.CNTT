@@ -142,6 +142,30 @@ def by_ecosystem(predictions: list[dict], labels: Mapping[str, str]) -> dict:
     return out
 
 
+def total_spend(calls_path: Path) -> dict:
+    """Every LLM call of this run directory, over all resumed runs and repeated requests."""
+    calls = read_jsonl(calls_path)
+    return {"calls": len(calls), "failed_calls": sum(not c["ok"] for c in calls),
+            "retries": sum(c["retry_count"] for c in calls),
+            "input_tokens": sum(c["input_tokens"] or 0 for c in calls),
+            "output_tokens": sum(c["output_tokens"] or 0 for c in calls),
+            "cost_usd": round(sum(c["cost_usd"] or 0.0 for c in calls), 6)}
+
+
+def format_table(scopes: Mapping[str, Mapping]) -> str:
+    """Main metrics; undecided benign packages always stand next to the FPR they leave out."""
+    def show(value: float | None) -> str:
+        return "-" if value is None else f"{value:.4f}"
+
+    rows = ["| Pham vi | Precision | Recall | F1 | FPR | Lanh tinh chua ket luan | Goi LLM |",
+            "|---|---|---|---|---|---|---|"]
+    for name, s in scopes.items():
+        rows.append(f"| {name} | {show(s['precision'])} | {show(s['recall'])} | {show(s['f1'])} "
+                    f"| {show(s['fpr'])} | {s['benign_undecided']}/{s['labeled']['benign']} "
+                    f"| {s['routed_to_llm']}/{s['samples']} |")
+    return "\n".join(rows)
+
+
 def _commit() -> str:
     try:
         return subprocess.run(["git", "rev-parse", "HEAD"], capture_output=True, text=True,
@@ -205,6 +229,7 @@ def _asker(args: argparse.Namespace, llm: dict, jobs: Mapping[str, dict], store:
         ClientConfig(timeout_s=limits["timeout_s"], max_retries=limits["max_retries"],
                      max_cost_usd=limits["max_cost_usd"], pricing=Pricing(**llm["pricing"])),
         log_path=log_path)
+    client.usage.cost_usd = total_spend(log_path)["cost_usd"]  # the cap covers the whole run
     selector = SelectorConfig(**llm["selector"])
     answered = {(r["model"], r["prompt_id"], r["prompt_sha256"]): r
                 for r in read_jsonl(store) if r["answered"]}
@@ -326,9 +351,11 @@ def run_command(args: argparse.Namespace) -> int:
     write_jsonl(out / "predictions.jsonl", predictions)
     summary = {"run_id": out.name, "mode": run_config["mode"], "part": part,
                "strategy": args.strategy, "decision_rule": config.name,
-               "scopes": by_ecosystem(predictions, labels)}
+               "scopes": by_ecosystem(predictions, labels),
+               "total_spend": total_spend(out / "calls.jsonl")}
     (out / "summary.json").write_text(json.dumps(summary, indent=2) + "\n", encoding="utf-8")
-    print(json.dumps(summary["scopes"]["all"], indent=2))
+    print(format_table(summary["scopes"]))
+    print("Tong chi phi moi lan chay:", json.dumps(summary["total_spend"]))
     return 0
 
 
