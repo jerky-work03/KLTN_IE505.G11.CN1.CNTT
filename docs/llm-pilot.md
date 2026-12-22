@@ -67,6 +67,8 @@ Hạn chế: 25 gói độc chỉ thuộc 11 cụm gần trùng và là các gó
 
 ## Giá trị chốt từ pilot
 
+Pilot chạy với `selector-v1`. Sau đó selector đổi sang `selector-v2` với cùng ngân sách token; số token trung bình gần như không đổi (xem [llm-file-selector.md](llm-file-selector.md)).
+
 Ghi trong `configs/experiments/llm.toml`. Tất cả giới hạn giữ đúng giá trị pilot đã dùng, nên số đo ở trên áp dụng trực tiếp cho #46.
 
 | Tham số | Giá trị | Căn cứ |
