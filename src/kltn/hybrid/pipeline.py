@@ -1,8 +1,8 @@
-"""ML screening, LLM routing and explicit decision rules (task #49).
+"""ML screening, LLM routing and explicit decision rules (T49).
 
 The ML model scores every package; a package whose score reaches the threshold goes to the
 LLM, every other package is decided by a published rule. This module only applies a
-configuration: the threshold and the rules are chosen on train/validation data (task #48)
+configuration: the threshold and the rules are chosen on train/validation data (T48)
 and written to ``configs/experiments/hybrid.toml``, never set here.
 
 Rules of the project contract that this module enforces (Ke_hoach_KLTN.md, section 3.4):
@@ -268,7 +268,7 @@ def routing_curve(ml_predictions: Sequence[Mapping], labels: Mapping[str, str],
                   thresholds: Iterable[float]) -> list[dict]:
     """How many packages and malicious packages each threshold sends to the LLM.
 
-    For validation data only (task #48). ``malicious_routed_share`` is the best recall the
+    For validation data only (T48). ``malicious_routed_share`` is the best recall the
     hybrid can reach at that threshold, since the LLM never sees packages below it. Packages
     without a usable ML score are counted apart, because their route depends on
     ``ml_failure_rule`` and not on the threshold.
