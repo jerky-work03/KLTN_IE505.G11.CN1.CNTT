@@ -32,7 +32,7 @@ import subprocess
 import sys
 import time
 import tomllib
-from collections.abc import Callable, Iterable, Mapping
+from collections.abc import Callable, Iterable, Mapping, Sequence
 from datetime import UTC, datetime
 from pathlib import Path
 
@@ -214,8 +214,10 @@ def score_command(args: argparse.Namespace) -> int:
     return 0
 
 
-def _asker(args: argparse.Namespace, llm: dict, jobs: Mapping[str, dict], store: Path,
-           log_path: Path) -> Callable[[dict], dict]:
+def make_asker(llm: dict, jobs: Mapping[str, dict], store: Path, log_path: Path,
+               examples: Sequence = (), min_interval_s: float = 0.0,
+               ) -> Callable[[dict, str], dict]:
+    """``ask(prediction, strategy)`` with one client, rate limit and cost cap for all strategies."""
     from kltn.data.archive import read_archive
     from kltn.features.extractor import extract_features
     from kltn.llm.client import ClientConfig, LLMClient, Pricing
@@ -235,34 +237,36 @@ def _asker(args: argparse.Namespace, llm: dict, jobs: Mapping[str, dict], store:
     answered = {(r["model"], r["prompt_id"], r["prompt_sha256"]): r
                 for r in read_jsonl(store) if r["answered"]}
     last_start = -float("inf")
+    interval = max(limits["min_interval_s"], min_interval_s)
 
-    def ask(prediction: dict) -> dict:
+    def ask(prediction: dict, strategy: str) -> dict:
         nonlocal last_start
         sample_id = prediction["sample_id"]
         job = jobs.get(match_key(sample_id))
         if job is None:
-            return failure_record(sample_id, args.strategy, None, "archive_not_listed")
+            return failure_record(sample_id, strategy, None, "archive_not_listed")
         path = Path(job["archive_path"])
         try:
             digest = sha256_file(path)
         except OSError:
-            return failure_record(sample_id, args.strategy, None, "archive_unreadable")
+            return failure_record(sample_id, strategy, None, "archive_unreadable")
         if digest != job["sha256"].lower():
-            return failure_record(sample_id, args.strategy, None, "archive_hash_mismatch")
+            return failure_record(sample_id, strategy, None, "archive_hash_mismatch")
         content = read_archive(path)
         selection = select_files(content, job["ecosystem"], selector)
         if not selection.files:
-            return failure_record(sample_id, args.strategy, None, "no_content")
+            return failure_record(sample_id, strategy, None, "no_content")
         findings = (extract_features(content, job["ecosystem"]).evidence
-                    if args.strategy == "static_evidence" else ())
-        prompt = build_prompt(args.strategy, job["ecosystem"], selection, findings=findings)
+                    if strategy == "static_evidence" else ())
+        prompt = build_prompt(strategy, job["ecosystem"], selection, findings=findings,
+                              examples=examples if strategy == "few_shot" else ())
         request = prompt.request(llm["model"], llm["max_output_tokens"])
         digest = hashlib.sha256(json.dumps([request.system, request.user],
                                            ensure_ascii=False).encode()).hexdigest()
         previous = answered.get((llm["model"], prompt.prompt_id, digest))
         if previous is not None:
             return {**previous, "sample_id": sample_id, "cached": True}
-        wait = limits["min_interval_s"] - (time.monotonic() - last_start)
+        wait = interval - (time.monotonic() - last_start)
         if wait > 0:
             time.sleep(wait)
         last_start = time.monotonic()
@@ -270,7 +274,7 @@ def _asker(args: argparse.Namespace, llm: dict, jobs: Mapping[str, dict], store:
         outcome = LLMOutcome.from_result(result, interpret(result))
         record = {
             "time": datetime.now(UTC).isoformat(timespec="seconds"), "sample_id": sample_id,
-            "strategy": args.strategy, "prompt_id": prompt.prompt_id,
+            "strategy": strategy, "prompt_id": prompt.prompt_id,
             "model": llm["model"], "prompt_sha256": result.prompt_sha256,
             "selection_digest": selection.digest, "coverage": round(selection.coverage, 4),
             "answered": result.ok, "status": str(outcome.status), "reason": outcome.reason,
@@ -343,11 +347,11 @@ def run_command(args: argparse.Namespace) -> int:
     jobs = {match_key(j["sample_id"]): j
             for j in json.loads(args.jobs.expanduser().read_text(encoding="utf-8"))}
     try:
-        ask = _asker(args, llm, jobs, out / "llm_results.jsonl", out / "calls.jsonl")
+        asker = make_asker(llm, jobs, out / "llm_results.jsonl", out / "calls.jsonl")
     except ValueError as exc:
         print(f"Thieu cau hinh: {exc}", file=sys.stderr)
         return 2
-    outcomes, stopped = collect(routed, ask, out / "llm_results.jsonl")
+    outcomes, stopped = collect(routed, lambda p: asker(p, args.strategy), out / "llm_results.jsonl")
     if stopped:
         print(f"Dung vi {stopped}: {len(outcomes)}/{len(routed)} goi da co ket qua. "
               "Chay lai cung lenh de tiep tuc.")
