@@ -111,6 +111,13 @@ def hybrid_flags(llm: Mapping[str, bool | None], scores: Sequence[Mapping], conf
     return out
 
 
+def undecided_as_wrong(truth: Mapping[str, Mapping], flags: Mapping[str, bool | None],
+                       ) -> dict[str, bool]:
+    """McNemar skips packages without a verdict, which would favour a method that abstains."""
+    return {key: info["label"] != "malicious" if flags.get(key) is None else flags[key]
+            for key, info in truth.items()}
+
+
 def f1_interval(truth: Mapping[str, Mapping], flags: Mapping[str, bool | None],
                 rounds: int = BOOTSTRAP_ROUNDS) -> list[float]:
     """95% bootstrap interval of F1, resampling packages inside each ecosystem and label."""
@@ -271,12 +278,13 @@ def report_command(args: argparse.Namespace) -> int:
         details["hybrid"] = {"llm_calls": routed, "of": len(truth)}
     if args.guarddog:
         methods["guarddog"] = load_guarddog(args.guarddog.expanduser(), truth, "suspicious")
+    settled = {name: undecided_as_wrong(truth, flags) for name, flags in methods.items()}
     result = {"run_id": out.name, "part": samples[0]["split"], "samples": len(samples),
               "metrics": {name: {scope: evaluate(truth, flags, None if scope == "all" else scope)
                                  for scope in ("all", "npm", "pypi")}
                           for name, flags in methods.items()},
               "f1_ci95": {name: f1_interval(truth, flags) for name, flags in methods.items()},
-              "mcnemar": {f"{a} vs {b}": mcnemar(truth, methods[a], methods[b])
+              "mcnemar": {f"{a} vs {b}": mcnemar(truth, settled[a], settled[b])
                           for i, a in enumerate(methods) for b in list(methods)[i + 1:]},
               "details": details, "total_spend": hybrid.total_spend(out / "calls.jsonl")}
     (out / "report.json").write_text(json.dumps(result, indent=2) + "\n", encoding="utf-8")

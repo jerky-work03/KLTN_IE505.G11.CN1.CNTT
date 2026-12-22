@@ -129,3 +129,6 @@ def test_undecided_malicious_is_missed_and_undecided_benign_is_apart():
     result = llm.evaluate(truth, flags)
     assert (result["fn"], result["fp"], result["tn"], result["benign_missing"]) == (1, 0, 0, 1)
     assert llm.f1_interval(truth, {"npm:a@1": True, "npm:b@1": False}, 50) == [1.0, 1.0]
+    right = {"npm:a@1": True, "npm:b@1": False}
+    compared = llm.mcnemar(truth, llm.undecided_as_wrong(truth, flags), right)
+    assert (compared["a_correct_b_wrong"], compared["b_correct_a_wrong"]) == (0, 2)
