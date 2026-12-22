@@ -3,7 +3,13 @@ import json
 import pytest
 
 from kltn.data.archive import ArchiveContent, ArchiveFile
-from kltn.llm.selector import SelectorConfig, estimate_tokens, select_files
+from kltn.llm.selector import (
+    SelectorConfig,
+    estimate_tokens,
+    find_signals,
+    select_files,
+    signal_score,
+)
 
 
 def _file(path, text="x = 1\n", data=...):
@@ -27,7 +33,41 @@ def test_npm_priority_manifest_then_entry_points_then_code_then_low_priority():
     selection = select_files(content, "npm")
     assert _paths(selection) == ["package.json", "lib/index.js", "setup/run.js", "a.js",
                                  "zzz.js", "tests/a.js"]
-    assert [item.tier for item in selection.files] == [0, 1, 1, 2, 2, 3]
+    assert [item.tier for item in selection.files] == [0, 1, 1, 3, 3, 4]
+
+
+def test_one_infected_file_in_a_copied_library_is_shown_first():
+    filler = "\n".join(f"value_{i} = {i}" for i in range(400))
+    files = [_file(f"lib/a{i:03}.py", f"import requests\nrequests.get(u)\n{filler}")
+             for i in range(60)]
+    payload = "import os, base64\nexec(base64.b64decode(p))\nos.system(c)\n"
+    for path in ("lib/deep/er/sass.py", "lib/tests/data/sass.py"):
+        selection = select_files(_pkg([*files, _file("setup.py"), _file(path, payload)]), "pypi")
+        assert _paths(selection)[:2] == ["setup.py", path]
+
+
+def test_repeated_weak_signals_do_not_outrank_distinct_strong_ones():
+    weak = find_signals("fetch(a)\n" * 500)
+    strong = find_signals("eval(atob(x))\n")
+    assert signal_score(weak) == 1 and signal_score(strong) == 4
+
+
+def test_long_file_keeps_its_start_and_the_lines_around_a_signal():
+    lines = [f"line_{i} = {i}" for i in range(5000)]
+    lines[2500] = "os.system(cmd)"
+    selection = select_files(_pkg([_file("a.py", "\n".join(lines))]), "pypi",
+                             SelectorConfig(max_tokens=1000, max_file_tokens=1000))
+    item = selection.files[0]
+    assert item.truncated and item.tokens <= 1000
+    assert item.text.startswith("line_0 = 0") and "os.system(cmd)" in item.text
+    assert "line_2499 = 2499" in item.text and "line_2501 = 2501" in item.text
+    assert "omitted ...]" in item.text
+
+
+def test_payload_hidden_behind_padding_stays_visible():
+    line = "x = 1;" + " " * 9000 + "exec(__import__('base64').b64decode(p))"
+    text = select_files(_pkg([_file("a.py", line)]), "pypi").files[0].text
+    assert text.startswith("x = 1;") and "b64decode(p)" in text and len(text) < 2200
 
 
 def test_order_does_not_depend_on_archive_member_order():
