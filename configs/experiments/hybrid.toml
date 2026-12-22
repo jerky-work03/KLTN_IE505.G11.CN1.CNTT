@@ -3,7 +3,7 @@ method = "hybrid"
 ml_config = "configs/experiments/random_forest.toml"
 llm_config = "configs/experiments/llm.toml"
 # Quy tắc đọc bởi src/kltn/hybrid/pipeline.py (load_config). Giá trị lấy từ results/screening_threshold.json:
-# ngưỡng lớn nhất giữ lại >= 98% gói độc trên validation split_v1 (#48). Đổi giá trị cần cả hai người review.
+# ngưỡng lớn nhất giữ lại >= 98% gói độc trên validation split_v1 (T48). Đổi giá trị cần cả hai người review.
 threshold = 0.094  # số trong [0, 1]; score ML >= threshold thì chuyển LLM
 below_threshold_rule = "benign"  # "benign" | "inconclusive"
 llm_failure_status = "inconclusive"  # "inconclusive" | "error"; không bao giờ là benign

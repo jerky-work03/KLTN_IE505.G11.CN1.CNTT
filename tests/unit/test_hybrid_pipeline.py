@@ -1,4 +1,4 @@
-"""Hybrid routing and decision rules (task #49). No model, archive or API is used."""
+"""Hybrid routing and decision rules (T49). No model, archive or API is used."""
 
 import json
 import math

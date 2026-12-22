@@ -1,4 +1,4 @@
-"""Chay pipeline hybrid ML -> LLM (task #49) tren validation, hoac test khi them --final.
+"""Chay pipeline hybrid ML -> LLM (T49) tren validation, hoac test khi them --final.
 
 Buoc 1, cham diem bang mo hinh ML chinh (can scikit-learn; chi doc CSV dac trung):
 
