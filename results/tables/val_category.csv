@@ -1,0 +1,10 @@
+ecosystem,category,method,n,caught,recall
+npm,compromised_lib,GuardDog (risk>=suspicious),50,50,1.0000
+npm,compromised_lib,ML Random Forest (nguong 0.170),50,50,1.0000
+npm,compromised_lib,"Sang loc ML (giu, nguong 0.094)",50,50,1.0000
+npm,malicious_intent,GuardDog (risk>=suspicious),254,160,0.6299
+npm,malicious_intent,ML Random Forest (nguong 0.170),254,241,0.9488
+npm,malicious_intent,"Sang loc ML (giu, nguong 0.094)",254,247,0.9724
+pypi,malicious_intent,GuardDog (risk>=suspicious),303,286,0.9439
+pypi,malicious_intent,ML Random Forest (nguong 0.170),303,290,0.9571
+pypi,malicious_intent,"Sang loc ML (giu, nguong 0.094)",303,298,0.9835

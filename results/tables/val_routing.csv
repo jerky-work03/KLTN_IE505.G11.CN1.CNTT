@@ -1,0 +1,4 @@
+scope,n,routed,routed_frac,mal_kept,mal_total,mal_kept_frac,benign_routed,benign_total,benign_routed_frac,llm_call_reduction,reduction_at_0.5,reduction_at_0.01,reduction_at_0.001
+all,1205,689,0.5718,595,607,0.9802,94,598,0.1572,0.4282,0.4313,0.8346,0.8420
+npm,603,353,0.5854,297,304,0.9770,56,299,0.1873,0.4146,0.4179,0.8048,0.8119
+pypi,602,336,0.5581,298,303,0.9835,38,299,0.1271,0.4419,0.4447,0.8643,0.8721

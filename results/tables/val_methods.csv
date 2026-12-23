@@ -1,0 +1,7 @@
+method,ecosystem,tp,fn,fp,tn,benign_missing,precision,recall,f1,fpr
+GuardDog (risk>=suspicious),all,496,111,43,548,7,0.9202,0.8171,0.8656,0.0728
+GuardDog (risk>=suspicious),npm,210,94,15,280,4,0.9333,0.6908,0.7940,0.0508
+GuardDog (risk>=suspicious),pypi,286,17,28,268,3,0.9108,0.9439,0.9271,0.0946
+ML Random Forest (nguong 0.170),all,581,26,45,553,0,0.9281,0.9572,0.9424,0.0753
+ML Random Forest (nguong 0.170),npm,291,13,26,273,0,0.9180,0.9572,0.9372,0.0870
+ML Random Forest (nguong 0.170),pypi,290,13,19,280,0,0.9385,0.9571,0.9477,0.0635
