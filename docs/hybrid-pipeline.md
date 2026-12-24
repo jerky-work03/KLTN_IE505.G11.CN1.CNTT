@@ -86,7 +86,7 @@ Output nằm ngoài Git vì bằng chứng của LLM có thể mô tả mã đ�
 
 ## Còn lại
 
-- T46 đã chọn `zero_shot` trên validation (xem [llm-eval.md](llm-eval.md)). Cần hai người đồng ý rồi ghi vào `prompt` trong `llm.toml`.
+- T46 đã chọn `zero_shot` trên validation (xem [llm-eval.md](llm-eval.md)). Giá trị đã ghi vào `prompt` trong `llm.toml`.
 - `run_hybrid.py` không hỗ trợ `few_shot`. Kiểu này đã chạy bằng `run_llm.py` và không được chọn, nên hiện chưa cần thêm.
 - T50 cần thêm baseline LLM-only trên một tập con 300–500 gói dùng chung cho mọi phương án.
 - Recall của pipeline không vượt quá 98,0% trên validation, vì 12 gói độc nằm dưới ngưỡng.

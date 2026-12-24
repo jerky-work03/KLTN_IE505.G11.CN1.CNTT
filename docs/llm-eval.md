@@ -95,6 +95,8 @@ Không đổi tiêu chí sau khi xem kết quả `few_shot`. Kiểu được ch�
 
 ### Kết quả áp dụng (24/12/2026): chọn `zero_shot`
 
+Hiếu và Nhu đã đồng ý; giá trị này được ghi vào `prompt` trong `configs/experiments/llm.toml`. File cấu hình đổi hash, nên lần chạy sau phải dùng `--out-dir` mới.
+
 1. Mốc là `few_shot`, F1 cao nhất: 0,913.
 2. Cả hai kiểu còn lại chưa khác mốc: `zero_shot` p = 1,00 (mỗi bên đúng riêng 3 gói), `static_evidence` p = 0,63.
 3. `zero_shot` rẻ nhất: 0,00188 USD mỗi gói, so với 0,00199 và 0,00307 USD.
@@ -103,7 +105,7 @@ Kết quả này không chứng minh ba kiểu prompt tốt ngang nhau: với 20
 
 ## Chưa chốt
 
-- `prompt` trong `configs/experiments/llm.toml` vẫn là `UNSELECTED`. Đổi thành `zero_shot` sau khi hai người đồng ý, trước khi chạy tập test. Số liệu ở đây là validation, không báo cáo như kết quả cuối.
+- Chưa chạy tập test. Số liệu ở đây là validation, không báo cáo như kết quả cuối.
 - Phân tích lỗi: Nhu xác nhận cách xếp 15 gói bị bỏ sót theo nhóm A/B của T54, rồi viết chung với T54.
 
 ## Cách chạy
