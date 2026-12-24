@@ -163,7 +163,8 @@ def test_test_split_stays_locked_without_final_and_a_selected_prompt(setup):
     assert hybrid.main(argv) == 2
     llm = tmp_path / "llm.toml"
     source = (_ROOT / "configs/experiments/llm.toml").read_text(encoding="utf-8")
-    llm.write_text(source.replace('prompt = "UNSELECTED"', 'prompt = "static_evidence"'),
+    assert 'prompt = "zero_shot"' in source and "zero_shot" in argv
+    llm.write_text(source.replace('prompt = "zero_shot"', 'prompt = "static_evidence"'),
                    encoding="utf-8")
     assert hybrid.main([*argv, "--final", "--llm-config", str(llm)]) == 2
     assert calls == []

@@ -86,7 +86,7 @@ Output nằm ngoài Git vì bằng chứng của LLM có thể mô tả mã đ�
 
 ## Còn lại
 
-- Chọn kiểu prompt trên validation (T46). Selector-v2 đã merge (PR #31), nên T46 có thể bắt đầu với `zero_shot` và `static_evidence`.
-- `few_shot` chưa hỗ trợ trong script: chờ hai người duyệt 4 ví dụ từ tập train (phiếu ngày 22/12/2026).
+- T46 đã chọn `zero_shot` trên validation (xem [llm-eval.md](llm-eval.md)). Giá trị đã ghi vào `prompt` trong `llm.toml`.
+- `run_hybrid.py` không hỗ trợ `few_shot`. Kiểu này đã chạy bằng `run_llm.py` và không được chọn, nên hiện chưa cần thêm.
 - T50 cần thêm baseline LLM-only trên một tập con 300–500 gói dùng chung cho mọi phương án.
 - Recall của pipeline không vượt quá 98,0% trên validation, vì 12 gói độc nằm dưới ngưỡng.
