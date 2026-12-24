@@ -8,6 +8,8 @@
 
 Danh sách bỏ gói gần trùng và cân bằng nhãn, nên không so trực tiếp chỉ số ở đây với bảng tính trên cả 1.205 gói validation. `report` tính lại GuardDog và hybrid trên đúng danh sách này.
 
+Kế hoạch T46 là 300–500 gói. Ngày 24/12/2026 Hiếu quyết định giữ 200 gói, khi `few_shot` đang chạy và chưa tính chỉ số nào của kiểu này. Tăng lên 400 gói cần thêm khoảng 600 request cho ba kiểu prompt, tức hơn một ngày ở mức 500 request mỗi ngày của free tier, và phải chạy lại các bảng T50. Đổi lại, khoảng tin cậy của F1 rộng khoảng ±0,05, nên chênh lệch nhỏ giữa các phương pháp có thể không phát hiện được. Đây là hạn chế cần nêu trong báo cáo.
+
 ## Kết quả trên validation, run `llm-val-20261222` (22/12/2026)
 
 Model `gemini-3.5-flash-lite`, `selector-v2`, 400 request, tất cả có câu trả lời hợp lệ, 27 lần thử lại.
