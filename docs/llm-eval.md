@@ -10,18 +10,22 @@ Danh sách bỏ gói gần trùng và cân bằng nhãn, nên không so trực t
 
 Kế hoạch T46 là 300–500 gói. Ngày 24/12/2026 Hiếu quyết định giữ 200 gói, khi `few_shot` đang chạy và chưa tính chỉ số nào của kiểu này. Tăng lên 400 gói cần thêm khoảng 600 request cho ba kiểu prompt, tức hơn một ngày ở mức 500 request mỗi ngày của free tier, và phải chạy lại các bảng T50. Đổi lại, khoảng tin cậy của F1 rộng khoảng ±0,05, nên chênh lệch nhỏ giữa các phương pháp có thể không phát hiện được. Đây là hạn chế cần nêu trong báo cáo.
 
-## Kết quả trên validation, run `llm-val-20261222` (22/12/2026)
+## Kết quả trên validation, run `llm-val-20261222` (22 và 24/12/2026)
 
-Model `gemini-3.5-flash-lite`, `selector-v2`, 400 request, tất cả có câu trả lời hợp lệ, 27 lần thử lại.
+Model `gemini-3.5-flash-lite`, `selector-v2`, 600 request, tất cả có câu trả lời hợp lệ, 28 lần thử lại. `zero_shot` và `static_evidence` chạy ngày 22/12, `few_shot` chạy ngày 24/12 với cùng cấu hình và 4 ví dụ train (SHA-256 của `examples.json`: `ab61dd07…`).
 
 | Phương pháp | TP | FN | FP | TN | Precision | Recall | F1 (KTC 95%) | FPR |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
 | LLM, `zero_shot` | 83 | 17 | 0 | 100 | 1,000 | 0,830 | 0,907 (0,857–0,947) | 0,000 |
 | LLM, `static_evidence` | 81 | 19 | 0 | 100 | 1,000 | 0,810 | 0,895 (0,844–0,936) | 0,000 |
+| LLM, `few_shot` | 84 | 16 | 0 | 99 | 1,000 | 0,840 | 0,913 (0,870–0,953) | 0,000 |
 | Hybrid, `zero_shot` | 81 | 19 | 0 | 100 | 1,000 | 0,810 | 0,895 (0,844–0,936) | 0,000 |
 | Hybrid, `static_evidence` | 79 | 21 | 0 | 100 | 1,000 | 0,790 | 0,883 (0,830–0,925) | 0,000 |
+| Hybrid, `few_shot` | 82 | 18 | 0 | 100 | 1,000 | 0,820 | 0,901 (0,851–0,942) | 0,000 |
 | GuardDog | 84 | 16 | 9 | 91 | 0,903 | 0,840 | 0,870 (0,817–0,917) | 0,090 |
 | ML Random Forest, ngưỡng 0,170 | 94 | 6 | 6 | 94 | 0,940 | 0,940 | 0,940 (chưa tính KTC) | 0,060 |
+
+`few_shot` không kết luận được 1 gói lành tính (`alibaba-cost`), nên TN là 99; FPR không tính gói này. Các dòng khác không có gói lành tính chưa kết luận.
 
 Dòng ML do Nhu tính trên cùng danh sách (T50, PR #33, `results/tables/val200_methods.csv`). Mô hình và ngưỡng ML được chọn trên validation, nên số ở đây có thể lạc quan; so sánh cuối phải dùng tập test.
 
@@ -33,31 +37,35 @@ F1 theo hệ sinh thái:
 | --- | --- | --- |
 | LLM, `zero_shot` | 0,876 | 0,936 |
 | LLM, `static_evidence` | 0,837 | 0,947 |
+| LLM, `few_shot` | 0,864 | 0,958 |
 | Hybrid, `zero_shot` | 0,864 | 0,925 |
 | Hybrid, `static_evidence` | 0,824 | 0,936 |
+| Hybrid, `few_shot` | 0,851 | 0,947 |
 | GuardDog | 0,842 | 0,898 |
 | ML Random Forest | 0,911 | 0,970 |
 
 Thời gian và chi phí mỗi gói (T47):
 
-| Mỗi gói | `zero_shot` | `static_evidence` |
-| --- | --- | --- |
-| Token đầu vào / đầu ra, trung bình | 5.535 / 87 | 5.899 / 89 |
-| Độ trễ trung vị / p95 (giây, gồm thử lại) | 1,7 / 9,6 | 1,5 / 8,3 |
-| Chi phí theo giá paid tier (USD) | 0,00188 | 0,00199 |
+| Mỗi gói | `zero_shot` | `static_evidence` | `few_shot` |
+| --- | --- | --- | --- |
+| Token đầu vào / đầu ra, trung bình | 5.535 / 87 | 5.899 / 89 | 9.409 / 99 |
+| Độ trễ trung vị / p95 (giây, gồm thử lại) | 1,7 / 9,6 | 1,5 / 8,3 | 2,4 / 4,9 |
+| Chi phí theo giá paid tier (USD) | 0,00188 | 0,00199 | 0,00307 |
 
-Tổng 400 request tương đương 0,77 USD ở paid tier; run chạy trên free tier nên không mất phí.
+Tổng 600 request tương đương 1,39 USD ở paid tier; run chạy trên free tier nên không mất phí. `few_shot` chạy khác ngày và ít phải thử lại hơn, nên không so trực tiếp p95 độ trễ với hai kiểu kia.
 
 ## Đọc kết quả
 
-- LLM không báo nhầm gói lành tính nào trong 100 gói. Với cỡ mẫu này FPR thật vẫn có thể tới khoảng 3,6% (cận trên 95%). GuardDog báo nhầm 9 gói.
-- LLM và GuardDog bắt được số gói độc gần như nhau (83 và 84 trên 100).
-- Chưa đủ bằng chứng thống kê để nói phương pháp nào tốt hơn: `zero_shot` so với `static_evidence` p = 0,69; `zero_shot` so với GuardDog p = 0,12 (McNemar, gói chưa kết luận tính là sai).
+- Không kiểu prompt nào báo nhầm gói lành tính trong 100 gói. Với cỡ mẫu này FPR thật vẫn có thể tới khoảng 3,6% (cận trên 95%). GuardDog báo nhầm 9 gói.
+- LLM và GuardDog bắt được số gói độc gần như nhau (81–84 và 84 trên 100).
+- Chưa đủ bằng chứng thống kê để nói phương pháp nào tốt hơn: `zero_shot` so với `static_evidence` p = 0,69; `zero_shot` so với `few_shot` p = 1,00; `static_evidence` so với `few_shot` p = 0,63; `zero_shot` và `few_shot` so với GuardDog đều p = 0,12 (McNemar, gói chưa kết luận tính là sai).
 - Hybrid chỉ gọi LLM cho 112/200 gói (giảm 44%) và mất thêm 2 gói độc so với LLM-only. Lợi ích của hybrid ở đây là chi phí, không phải độ chính xác.
-- LLM không chắc ở 6 gói (`zero_shot`) và 7 gói (`static_evidence`), đều là gói độc, tính là bỏ sót.
-- 15 gói độc bị bỏ sót ở cả hai kiểu prompt, xem mục dưới.
+- LLM không chắc ở 6 gói (`zero_shot`), 7 gói (`static_evidence`) và 6 gói (`few_shot`). Tất cả là gói độc và tính là bỏ sót, trừ `alibaba-cost` ở `few_shot`.
+- 15 gói độc bị bỏ sót ở cả `zero_shot` và `static_evidence`, 14 gói trong đó cũng bị `few_shot` bỏ sót; xem mục dưới.
 
-## 15 gói độc bị cả hai kiểu prompt bỏ sót
+## 15 gói độc bị `zero_shot` và `static_evidence` bỏ sót
+
+`few_shot` chỉ bắt thêm được `speech-dtw`; 14 gói còn lại bị cả ba kiểu prompt bỏ sót.
 
 Đối chiếu ngày 24/12/2026 với đặc trưng tĩnh, GuardDog và T54 (PR #30, `results/tables/error_analysis_val.csv`). Gói "chưa kết luận" cũng tính là bỏ sót.
 
@@ -70,10 +78,10 @@ Tổng 400 request tương đương 0,77 USD ở paid tier; run chạy trên fre
 "Không có dấu hiệu tĩnh đáng kể" nghĩa là các đặc trưng cài đặt, hành vi và làm rối đều bằng 0, không kể `has_setup_py`, `n_urls`, `max_line_len` và `max_string_entropy`.
 
 - **Liên hệ với T54:** nhóm đầu gần với nhóm B của T54 (không có tín hiệu tĩnh, GuardDog cũng bỏ sót). Ba gói đầu của nhóm này cũng bị bước sàng lọc ML bỏ sót. Nhu cần xác nhận cách xếp nhóm, và có gói nào thuộc nhóm A (giả tên thư viện thật) không.
-- **Chỗ LLM bù được cho ML:** `grid-settings-align` và `ucap` bị bước sàng lọc ML bỏ sót nhưng cả hai kiểu prompt đều bắt được. Đây là hai gói mà hybrid mất thêm so với LLM-only.
+- **Chỗ LLM bù được cho ML:** `grid-settings-align` và `ucap` bị bước sàng lọc ML bỏ sót nhưng cả ba kiểu prompt đều bắt được. Đây là hai gói mà hybrid mất thêm so với LLM-only.
 - **Chỗ GuardDog bù được cho LLM:** GuardDog bắt được 5/15 gói: `utilioep`, `pycord-self`, `solana-spl-sdk`, `speech-dtw` và `@isv-occ-payment/occ-payment-service`.
 - **Archive gần như trống:** `sarrdril712`, `wdk-pricing-provider`, `http3-client` và `@isv-occ-payment/occ-payment-service` đều dưới 500 byte. Gói cuối có `preinstall` gọi `index.js`, nhưng archive chỉ có một file, không có `index.js`. Với các gói này, khó kết luận là độc chỉ từ nội dung archive.
-- **Cần đọc tay:** `speech-dtw` mở socket và có địa chỉ IP ghi cứng, prompt chứa trọn mã nhưng cả hai kiểu đều trả lời lành tính. `cryptograohy` ghi đè lệnh cài đặt. Hai gói này có thể là lỗi thật của LLM.
+- **Cần đọc tay:** `speech-dtw` mở socket và có địa chỉ IP ghi cứng, prompt chứa trọn mã nhưng `zero_shot` và `static_evidence` trả lời lành tính; `few_shot` trả lời độc. `cryptograohy` ghi đè lệnh cài đặt và cả ba kiểu đều bỏ sót. Hai gói này có thể là lỗi thật của LLM.
 
 ## Tiêu chí chọn kiểu prompt
 
@@ -85,9 +93,17 @@ Ghi ngày 24/12/2026 theo góp ý của Nhu ở PR #32, trước khi chạy `few
 
 Không đổi tiêu chí sau khi xem kết quả `few_shot`. Kiểu được chọn mới dùng cho tập test.
 
+### Kết quả áp dụng (24/12/2026): chọn `zero_shot`
+
+1. Mốc là `few_shot`, F1 cao nhất: 0,913.
+2. Cả hai kiểu còn lại chưa khác mốc: `zero_shot` p = 1,00 (mỗi bên đúng riêng 3 gói), `static_evidence` p = 0,63.
+3. `zero_shot` rẻ nhất: 0,00188 USD mỗi gói, so với 0,00199 và 0,00307 USD.
+
+Kết quả này không chứng minh ba kiểu prompt tốt ngang nhau: với 200 gói, chênh lệch nhỏ có thể không phát hiện được. `few_shot` đắt hơn `zero_shot` khoảng 63% nhưng chỉ bắt thêm 1 gói độc.
+
 ## Chưa chốt
 
-- Kiểu prompt: chờ `few_shot` chạy trên cùng 200 gói, sau khi hai người duyệt 4 ví dụ, rồi chọn theo tiêu chí ở trên. Đây là số liệu validation, không báo cáo như kết quả cuối.
+- `prompt` trong `configs/experiments/llm.toml` vẫn là `UNSELECTED`. Đổi thành `zero_shot` sau khi hai người đồng ý, trước khi chạy tập test. Số liệu ở đây là validation, không báo cáo như kết quả cuối.
 - Phân tích lỗi: Nhu xác nhận cách xếp 15 gói bị bỏ sót theo nhóm A/B của T54, rồi viết chung với T54.
 
 ## Cách chạy
