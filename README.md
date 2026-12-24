@@ -2,7 +2,7 @@
 
 Bộ khung Python cho khóa luận kết hợp phân tích tĩnh, học máy và LLM. Phạm vi và tiến độ nằm trong [kế hoạch](Ke_hoach_KLTN.md).
 
-**Trạng thái:** đã có cấu trúc module, CLI trợ giúp/phiên bản, cấu hình nháp và quy ước dữ liệu. Có script chọn/tải archive cùng bước kiểm tra hash; xem [hướng dẫn thu thập trên VM](docs/vm-sample-collection.md). Đã thu thập 4.500 archive trong run ngày 19/11/2026; 1.500 ứng viên npm còn chờ xác minh nhãn. GuardDog 3.2.0 quét hàng loạt trong container cô lập (run 6.000 mẫu ngày 07/12/2026); decision rule chưa chọn. Chưa triển khai huấn luyện, gọi LLM và đánh giá end-to-end.
+**Trạng thái:** đã có cấu trúc module, CLI trợ giúp/phiên bản, cấu hình nháp và quy ước dữ liệu. Có script chọn/tải archive cùng bước kiểm tra hash; xem [hướng dẫn thu thập trên VM](docs/vm-sample-collection.md). Đã thu thập 4.500 archive trong run ngày 19/11/2026; 1.500 ứng viên npm còn chờ xác minh nhãn. GuardDog 3.2.0 quét hàng loạt trong container cô lập (run 6.000 mẫu ngày 07/12/2026); decision rule chưa chọn. Đã có mô hình ML, bước gọi LLM và pipeline hybrid trên validation; tập test chưa chạy. Quét thử một dự án: xem [docs/cli-scan.md](docs/cli-scan.md).
 
 ## Cấu trúc
 
