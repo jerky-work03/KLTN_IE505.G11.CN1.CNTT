@@ -19,6 +19,11 @@ Model `gemini-3.5-flash-lite`, `selector-v2`, 400 request, tất cả có câu t
 | Hybrid, `zero_shot` | 81 | 19 | 0 | 100 | 1,000 | 0,810 | 0,895 (0,844–0,936) | 0,000 |
 | Hybrid, `static_evidence` | 79 | 21 | 0 | 100 | 1,000 | 0,790 | 0,883 (0,830–0,925) | 0,000 |
 | GuardDog | 84 | 16 | 9 | 91 | 0,903 | 0,840 | 0,870 (0,817–0,917) | 0,090 |
+| ML Random Forest, ngưỡng 0,170 | 94 | 6 | 6 | 94 | 0,940 | 0,940 | 0,940 (chưa tính KTC) | 0,060 |
+
+Dòng ML do Nhu tính trên cùng danh sách (T50, PR #33, `results/tables/val200_methods.csv`). Mô hình và ngưỡng ML được chọn trên validation, nên số ở đây có thể lạc quan; so sánh cuối phải dùng tập test.
+
+`static_evidence` không hơn `zero_shot` (F1 0,895 so với 0,907, p = 0,69). Một cách giải thích là selector-v2 đã dùng dấu hiệu tĩnh để chọn file và dòng cho cả hai kiểu prompt, nên `zero_shot` cũng hưởng lợi từ phân tích tĩnh. Phép so sánh này chỉ đo phần danh sách phát hiện thêm vào prompt, không đo toàn bộ giá trị của bằng chứng tĩnh (xem [llm-file-selector.md](llm-file-selector.md)). Chưa có run nào dùng selector không có dấu hiệu tĩnh trên 200 gói này để kiểm chứng.
 
 F1 theo hệ sinh thái:
 
@@ -29,6 +34,7 @@ F1 theo hệ sinh thái:
 | Hybrid, `zero_shot` | 0,864 | 0,925 |
 | Hybrid, `static_evidence` | 0,824 | 0,936 |
 | GuardDog | 0,842 | 0,898 |
+| ML Random Forest | 0,911 | 0,970 |
 
 Thời gian và chi phí mỗi gói (T47):
 
@@ -47,12 +53,40 @@ Tổng 400 request tương đương 0,77 USD ở paid tier; run chạy trên fre
 - Chưa đủ bằng chứng thống kê để nói phương pháp nào tốt hơn: `zero_shot` so với `static_evidence` p = 0,69; `zero_shot` so với GuardDog p = 0,12 (McNemar, gói chưa kết luận tính là sai).
 - Hybrid chỉ gọi LLM cho 112/200 gói (giảm 44%) và mất thêm 2 gói độc so với LLM-only. Lợi ích của hybrid ở đây là chi phí, không phải độ chính xác.
 - LLM không chắc ở 6 gói (`zero_shot`) và 7 gói (`static_evidence`), đều là gói độc, tính là bỏ sót.
-- 15 gói độc bị bỏ sót ở cả hai kiểu prompt. Một số gói lớn chỉ đưa được một phần nhỏ mã vào prompt (`utilioep` 0,3%, `pycord-self` 1,1%). Một số khác được đưa vào trọn vẹn; cần đọc tay để biết LLM sai hay mã độc không nằm trong archive.
+- 15 gói độc bị bỏ sót ở cả hai kiểu prompt, xem mục dưới.
+
+## 15 gói độc bị cả hai kiểu prompt bỏ sót
+
+Đối chiếu ngày 24/12/2026 với đặc trưng tĩnh, GuardDog và T54 (PR #30, `results/tables/error_analysis_val.csv`). Gói "chưa kết luận" cũng tính là bỏ sót.
+
+| Tình huống | Số gói | Gói |
+| --- | --- | --- |
+| Không có dấu hiệu tĩnh đáng kể, GuardDog cũng bỏ sót | 8 | `basic-pump-sdk`, `react-icon-updater`, `ts-utils-dev`, `elf-stats-bright-cocoa-293`, `sarrdril712`, `synthetixio-deps-security-notice`, `wdk-pricing-provider`, `http3-client` |
+| Có dấu hiệu, nhưng prompt chỉ chứa dưới 15% mã | 4 | `utilioep` (0,3%), `pycord-self` (1,1%), `solana-spl-sdk` (7,7%), `xnetgpt-lite` (14,6%) |
+| Có dấu hiệu và prompt chứa trọn mã | 3 | `speech-dtw`, `cryptograohy`, `@isv-occ-payment/occ-payment-service` |
+
+"Không có dấu hiệu tĩnh đáng kể" nghĩa là các đặc trưng cài đặt, hành vi và làm rối đều bằng 0, không kể `has_setup_py`, `n_urls`, `max_line_len` và `max_string_entropy`.
+
+- **Liên hệ với T54:** nhóm đầu gần với nhóm B của T54 (không có tín hiệu tĩnh, GuardDog cũng bỏ sót). Ba gói đầu của nhóm này cũng bị bước sàng lọc ML bỏ sót. Nhu cần xác nhận cách xếp nhóm, và có gói nào thuộc nhóm A (giả tên thư viện thật) không.
+- **Chỗ LLM bù được cho ML:** `grid-settings-align` và `ucap` bị bước sàng lọc ML bỏ sót nhưng cả hai kiểu prompt đều bắt được. Đây là hai gói mà hybrid mất thêm so với LLM-only.
+- **Chỗ GuardDog bù được cho LLM:** GuardDog bắt được 5/15 gói: `utilioep`, `pycord-self`, `solana-spl-sdk`, `speech-dtw` và `@isv-occ-payment/occ-payment-service`.
+- **Archive gần như trống:** `sarrdril712`, `wdk-pricing-provider`, `http3-client` và `@isv-occ-payment/occ-payment-service` đều dưới 500 byte. Gói cuối có `preinstall` gọi `index.js`, nhưng archive chỉ có một file, không có `index.js`. Với các gói này, khó kết luận là độc chỉ từ nội dung archive.
+- **Cần đọc tay:** `speech-dtw` mở socket và có địa chỉ IP ghi cứng, prompt chứa trọn mã nhưng cả hai kiểu đều trả lời lành tính. `cryptograohy` ghi đè lệnh cài đặt. Hai gói này có thể là lỗi thật của LLM.
+
+## Tiêu chí chọn kiểu prompt
+
+Ghi ngày 24/12/2026 theo góp ý của Nhu ở PR #32, trước khi chạy `few_shot`. Lúc này đã có kết quả của `zero_shot` và `static_evidence`, nên tiêu chí chỉ được chốt trước đối với `few_shot`.
+
+1. So sánh ba kiểu prompt trên cùng 200 gói validation trong `llm_val_200.csv`. Lấy kiểu có F1 chung (npm và PyPI) cao nhất làm mốc.
+2. So sánh mốc với từng kiểu còn lại bằng McNemar, gói chưa kết luận tính là sai. Kiểu có p ≥ 0,05 coi như chưa khác mốc.
+3. Trong mốc và các kiểu chưa khác mốc, chọn kiểu có chi phí trung bình mỗi gói thấp nhất. Nếu chi phí bằng nhau thì chọn prompt đơn giản hơn: `zero_shot`, rồi `static_evidence`, rồi `few_shot`.
+
+Không đổi tiêu chí sau khi xem kết quả `few_shot`. Kiểu được chọn mới dùng cho tập test.
 
 ## Chưa chốt
 
-- Kiểu prompt: chờ `few_shot` chạy trên cùng 200 gói, sau khi hai người duyệt 4 ví dụ. Đây là số liệu validation, không báo cáo như kết quả cuối.
-- Bảng này chưa có ML đứng riêng; T50 cần thêm trên cùng danh sách.
+- Kiểu prompt: chờ `few_shot` chạy trên cùng 200 gói, sau khi hai người duyệt 4 ví dụ, rồi chọn theo tiêu chí ở trên. Đây là số liệu validation, không báo cáo như kết quả cuối.
+- Phân tích lỗi: Nhu xác nhận cách xếp 15 gói bị bỏ sót theo nhóm A/B của T54, rồi viết chung với T54.
 
 ## Cách chạy
 
