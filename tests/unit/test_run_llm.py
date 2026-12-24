@@ -45,6 +45,25 @@ def test_committed_validation_list_matches_the_rule():
     assert llm.read_samples(path) == llm.select_samples(rows, "val", 50)
 
 
+def test_committed_test_list_is_the_whole_test_split():
+    split = _ROOT / "data/manifests/split_v1.csv"
+    with split.open(encoding="utf-8", newline="") as source:
+        rows = list(llm.csv.DictReader(source))
+    listed = llm.read_samples(_ROOT / "data/manifests/llm_test_1230.csv")
+    assert listed == llm.select_all(list(reversed(rows)), "test")
+    assert len(listed) == sum(r["split"] == "test" for r in rows) == 1230
+    llm.check_split(listed, split)
+
+
+def test_select_command_writes_the_whole_split(tmp_path):
+    out = tmp_path / "list.csv"
+    assert llm.main(["select", "--part", "test", "--all", "--out", str(out)]) == 0
+    assert out.read_bytes() == (
+        _ROOT / "data/manifests/llm_test_1230.csv").read_bytes().replace(b"\r\n", b"\n")
+    with pytest.raises(SystemExit):
+        llm.main(["select", "--part", "test", "--all", "--per-group", "5", "--out", str(out)])
+
+
 @pytest.fixture
 def setup(tmp_path, monkeypatch):
     jobs, samples = [], []
@@ -72,7 +91,8 @@ def setup(tmp_path, monkeypatch):
 
     monkeypatch.setattr(GeminiTransport, "__call__", answer)
     argv = ["run", "--samples", str(tmp_path / "s.csv"), "--jobs", str(tmp_path / "jobs.json"),
-            "--strategies", "zero_shot,static_evidence", "--out-dir", str(tmp_path / "out")]
+            "--strategies", "zero_shot,static_evidence", "--out-dir", str(tmp_path / "out"),
+            "--split", str(tmp_path / "s.csv")]
     return tmp_path, argv, calls
 
 
@@ -119,6 +139,24 @@ def test_locks(setup):
     path = tmp_path / "s.csv"
     path.write_text(path.read_text().replace(",val", ",test"), encoding="utf-8")
     assert llm.main(argv) == 2
+    assert llm.main([*argv, "--final"]) == 2  # two prompts, only one was selected
+    other = [*argv[:6], "static_evidence", *argv[7:]]
+    assert llm.main([*other, "--final"]) == 2
+    selected = [*argv[:6], "zero_shot", *argv[7:]]
+    assert llm.main(selected) == 2
+    assert calls == []
+    assert llm.main([*selected, "--final"]) == 0
+    assert len(calls) == 2
+
+
+def test_list_that_disagrees_with_the_split_file_is_refused(setup, capsys):
+    tmp_path, argv, calls = setup
+    split = tmp_path / "split.csv"
+    original = (tmp_path / "s.csv").read_text()
+    for change in ((",val", ",test"), ("malicious", "benign"), ("npm:a@1", "npm:z@1")):
+        split.write_text(original.replace(*change), encoding="utf-8")
+        assert llm.main([*argv[:-1], str(split)]) == 2
+        assert "Danh sach khong hop le" in capsys.readouterr().err
     assert calls == []
 
 

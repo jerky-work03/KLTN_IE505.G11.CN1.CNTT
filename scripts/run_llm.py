@@ -4,6 +4,8 @@ Buoc 1, chot danh sach goi truoc khi goi LLM (chi doc file split):
 
     PYTHONPATH=src python scripts/run_llm.py select --part val --per-group 50 \
       --out data/manifests/llm_val_200.csv
+    PYTHONPATH=src python scripts/run_llm.py select --part test --all \
+      --out data/manifests/llm_test_1230.csv
 
 Buoc 2, chay tren VM:
 
@@ -18,7 +20,9 @@ Buoc 3, tinh chi so (khong goi LLM); --scores va --guarddog them hybrid va Guard
 Quy tac:
 - Danh sach: moi (he sinh thai, nhan) lay ``per-group`` goi, moi cum gan trung toi da mot goi, theo
   thu tu hash cua cluster_id roi sample_id. Khong dung ket qua cua phuong phap nao.
-- Tap test bi khoa: can --final. few_shot can --examples (goi train da duoc hai nguoi duyet).
+  --all lay moi goi cua tap do, ke ca goi gan trung.
+- Danh sach phai khop file split: khong the chay goi test duoi ten validation.
+- Tap test bi khoa: can --final va chi chay dung prompt da chon trong llm.toml. few_shot can --examples (goi train da duoc hai nguoi duyet).
 - Goi doc khong duoc ket luan tinh la bo sot; goi lanh tinh khong duoc ket luan dem rieng.
 - Chay lai cung lenh de tiep tuc khi het quota. Output nam ngoai Git.
 """
@@ -71,6 +75,25 @@ def select_samples(rows: Sequence[Mapping], part: str, per_group: int) -> list[d
             for cluster in sorted(clusters, key=_hash)[:per_group]:
                 chosen.append({name: clusters[cluster][name] for name in FIELDS})
     return chosen
+
+
+def select_all(rows: Sequence[Mapping], part: str) -> list[dict]:
+    """Every package of one split, near-duplicates included, in an order free of the input's."""
+    chosen = [{name: row[name] for name in FIELDS} for row in rows if row["split"] == part]
+    if not chosen:
+        raise ValueError(f"{part}: no packages")
+    return sorted(chosen, key=lambda r: (r["ecosystem"], r["label"], _hash(r["sample_id"])))
+
+
+def check_split(samples: Sequence[Mapping], split: Path) -> None:
+    """The list must agree with the split file, so a test package cannot pass as validation."""
+    part = samples[0]["split"]
+    known = hybrid.read_split(split, part)
+    wrong = [r["sample_id"] for r in samples
+             if known.get(match_key(r["sample_id"]), {}).get("label") != r["label"]]
+    if wrong:
+        raise ValueError(f"{len(wrong)} packages do not match {split.name} ({part}), "
+                         f"for example {wrong[0]}")
 
 
 def read_samples(path: Path) -> list[dict]:
@@ -157,7 +180,9 @@ def cost_and_time(records: Sequence[Mapping]) -> dict:
 
 def select_command(args: argparse.Namespace) -> int:
     with args.split.open(encoding="utf-8", newline="") as source:
-        chosen = select_samples(list(csv.DictReader(source)), args.part, args.per_group)
+        rows = list(csv.DictReader(source))
+    chosen = (select_all(rows, args.part) if args.all
+              else select_samples(rows, args.part, args.per_group))
     with args.out.open("w", encoding="utf-8", newline="") as target:
         writer = csv.DictWriter(target, FIELDS, lineterminator="\n")
         writer.writeheader()
@@ -196,8 +221,14 @@ def run_command(args: argparse.Namespace) -> int:
     if set(strategies) - set(STRATEGIES):
         print(f"Kieu prompt phai thuoc {STRATEGIES}.", file=sys.stderr)
         return 2
-    if samples[0]["split"] == "test" and not args.final:
-        print("Tap test bi khoa: them --final khi moi lua chon da chot.", file=sys.stderr)
+    try:
+        check_split(samples, args.split)
+    except ValueError as exc:
+        print(f"Danh sach khong hop le: {exc}", file=sys.stderr)
+        return 2
+    if samples[0]["split"] == "test" and not (args.final and strategies == [llm["prompt"]]):
+        print("Tap test bi khoa: can --final va --strategies trung voi prompt da chon trong "
+              f"llm.toml ({llm['prompt']}).", file=sys.stderr)
         return 2
     if ("few_shot" in strategies) != bool(args.examples):
         print("few_shot va --examples phai di cung nhau.", file=sys.stderr)
@@ -307,7 +338,9 @@ def main(argv: list[str] | None = None) -> int:
 
     select = commands.add_parser("select", help="chot danh sach goi")
     select.add_argument("--part", choices=("val", "test"), required=True)
-    select.add_argument("--per-group", type=int, required=True)
+    size = select.add_mutually_exclusive_group(required=True)
+    size.add_argument("--per-group", type=int, help="so goi moi nhom, moi cum mot goi")
+    size.add_argument("--all", action="store_true", help="moi goi cua tap")
     select.add_argument("--split", type=Path, default=split)
     select.add_argument("--out", type=Path, required=True)
     select.set_defaults(handler=select_command)
