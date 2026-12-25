@@ -80,7 +80,7 @@ Ghi trong `configs/experiments/llm.toml`. Tất cả giới hạn giữ đúng g
 | Số lần thử lại | 3 | 1 lần thử lại trong 100 request |
 | `max_cost_usd` | 8,0 mỗi run | Khoảng 1,5 lần chi phí ước lượng của #46 trên tập test |
 
-`prompt` vẫn `UNSELECTED`: kiểu prompt được chọn trên validation, không chọn từ pilot.
+Khi kết thúc pilot, `prompt` vẫn là `UNSELECTED`: kiểu prompt được chọn trên validation, không chọn từ pilot. T46 đã chọn `zero_shot` ngày 24/12/2026 (xem [llm-eval.md](llm-eval.md)).
 
 Đổi lại của ngân sách 12.000 token là độ phủ thấp ở gói lớn (PyPI lành tính 0,30). Mã độc nằm ngoài phần được chọn sẽ không được LLM thấy, nên kết quả #46 phải báo cáo kèm độ phủ.
 
