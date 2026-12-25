@@ -11,7 +11,7 @@ python -m kltn parse-dependencies path/to/requirements.txt
 - `package-lock.json` dùng `lockfileVersion: 3` trong phạm vi triển khai hiện tại. Mỗi mục npm có phiên bản cố định và URL tarball HTTPS khớp với tên cùng phiên bản trên `registry.npmjs.org` nhận trạng thái `parsed`. CLI giữ đường dẫn cài đặt, URL `resolved` và giá trị `integrity` nếu có. Các mục Git, đường dẫn cục bộ, workspace, link và mục thiếu metadata nhận `unsupported`.
 - `requirements.txt` hỗ trợ dạng `name==version` với phiên bản cố định theo PEP 440. CLI bỏ qua dòng trống và chú thích. Khoảng phiên bản, wildcard, extras, marker, URL, đường dẫn cục bộ, tùy chọn pip và khai báo nhiều dòng nhận `unsupported` kèm dòng bắt đầu và nội dung khai báo. Kết quả chỉ bao gồm các khai báo có trong file đầu vào.
 
-CLI xuất JSON ra stdout. Mã thoát `0` cho file đã đọc được, kể cả khi có mục `unsupported`. Mã thoát `2` kèm trạng thái `error` hoặc `unsupported` ở cấp file khi đầu vào không hợp lệ hoặc ngoài phạm vi. `parsed` chỉ xác nhận metadata đã được trích xuất. Bước này chỉ đọc file cục bộ và chưa chọn, tải, xác minh hay quét archive.
+CLI xuất JSON ra stdout. Mã thoát `0` cho file đã đọc được, kể cả khi có mục `unsupported`. Mã thoát `2` kèm trạng thái `error` hoặc `unsupported` ở cấp file khi đầu vào không hợp lệ hoặc ngoài phạm vi. `parsed` chỉ xác nhận metadata đã được trích xuất. Bước này chỉ đọc file cục bộ. Để tải và quét archive, dùng `kltn scan` ([docs/cli-scan.md](../docs/cli-scan.md)).
 
 ## Lập báo cáo ngoại tuyến
 
