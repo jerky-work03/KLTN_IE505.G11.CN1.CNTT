@@ -1,0 +1,12 @@
+{
+  "name": "kltn-demo-shop",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Sample project for the kltn scan demo. Do not install: one dependency was malware.",
+  "dependencies": {
+    "advanced-korean-search": "1.0.1",
+    "is-safe-filename": "0.1.1",
+    "node-version": "4.0.2",
+    "sax": "1.4.2"
+  }
+}

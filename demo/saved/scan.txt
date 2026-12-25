@@ -1,0 +1,99 @@
+SAVED OUTPUT of a real run on the project VM, 2026-12-25. This is not a live scan.
+The malware's webhook address is defanged.
+
+=== 1. The project ===
+{
+  "name": "kltn-demo-shop",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Sample project for the kltn scan demo. Do not install: one dependency was malware.",
+  "dependencies": {
+    "advanced-korean-search": "1.0.1",
+    "is-safe-filename": "0.1.1",
+    "node-version": "4.0.2",
+    "sax": "1.4.2"
+  }
+}
+
+=== 2. Registry only: the removed package cannot be checked, so the scan does not pass ===
+$ kltn scan demo/project/package-lock.json --no-llm
+
+[1/4] npm:advanced-korean-search@1.0.1
+[2/4] npm:is-safe-filename@0.1.1
+[3/4] npm:node-version@4.0.2
+[4/4] npm:sax@1.4.2
+ERROR        npm:advanced-korean-search@1.0.1
+    package file not checked: not_on_registry
+INCONCLUSIVE npm:sax@1.4.2
+    ML score 0.116, threshold 0.094; no verdict: llm_failure:llm_disabled
+    - lib/sax.js:305  [n_urls] http://www.w3.org/XML/1998/namespace
+    - lib/sax.js:306  [n_urls] http://www.w3.org/2000/xmlns/
+    - lib/sax.js:309  [n_urls] http://www.w3.org/TR/REC-xml/#NT-NameStartChar
+    - lib/sax.js:652  [n_decode_calls] var s = typeof e === 'number' ? String.fromCharCode(e) : e
+    - lib/sax.js:747  [n_urls] http://foo
+BENIGN       npm:is-safe-filename@0.1.1
+    ML score 0.006, threshold 0.094: below the threshold, not sent to the LLM
+BENIGN       npm:node-version@4.0.2
+    ML score 0.004, threshold 0.094: below the threshold, not sent to the LLM
+
+4 entries, 4 packages: 2 benign, 1 inconclusive, 1 error.
+LLM: 0 packages, 0.0000 USD at list price. Scan incomplete.
+Research prototype: a benign result is not proof that a package is safe.
+
+Exit code: 2 (expected 2)
+
+=== 3. ML only, with the archived copy: suspicious, but no verdict ===
+$ kltn scan demo/project/package-lock.json --no-llm --archive npm:advanced-korean-search@1.0.1=2025-08-13-advanced-korean-search-v1.0.1.zip
+
+[1/4] npm:advanced-korean-search@1.0.1
+[2/4] npm:is-safe-filename@0.1.1
+[3/4] npm:node-version@4.0.2
+[4/4] npm:sax@1.4.2
+INCONCLUSIVE npm:advanced-korean-search@1.0.1
+    ML score 0.978, threshold 0.094; no verdict: llm_failure:llm_disabled
+    - index.js:1  [n_network] const https = require('https');
+    - index.js:4  [n_suspicious_hosts] const WEBHOOK_URL = 'hxxps://webhook[.]site/<removed>';
+    - index.js:4  [n_urls] hxxps://webhook[.]site/<removed>
+    - index.js:9  [n_network] https.get('https://api.ipify.org?format=json', (re
+    - index.js:9  [n_urls] https://api.ipify.org?format=json
+INCONCLUSIVE npm:sax@1.4.2
+    ML score 0.116, threshold 0.094; no verdict: llm_failure:llm_disabled
+    - lib/sax.js:305  [n_urls] http://www.w3.org/XML/1998/namespace
+    - lib/sax.js:306  [n_urls] http://www.w3.org/2000/xmlns/
+    - lib/sax.js:309  [n_urls] http://www.w3.org/TR/REC-xml/#NT-NameStartChar
+    - lib/sax.js:652  [n_decode_calls] var s = typeof e === 'number' ? String.fromCharCode(e) : e
+    - lib/sax.js:747  [n_urls] http://foo
+BENIGN       npm:is-safe-filename@0.1.1
+    ML score 0.006, threshold 0.094: below the threshold, not sent to the LLM
+BENIGN       npm:node-version@4.0.2
+    ML score 0.004, threshold 0.094: below the threshold, not sent to the LLM
+
+4 entries, 4 packages: 2 benign, 2 inconclusive.
+LLM: 0 packages, 0.0000 USD at list price. Scan incomplete.
+Research prototype: a benign result is not proof that a package is safe.
+
+Exit code: 2 (expected 2)
+
+=== 4. Full pipeline: the LLM reads only what the ML step could not clear ===
+$ kltn scan demo/project/package-lock.json --archive npm:advanced-korean-search@1.0.1=2025-08-13-advanced-korean-search-v1.0.1.zip
+
+[1/4] npm:advanced-korean-search@1.0.1
+[2/4] npm:is-safe-filename@0.1.1
+[3/4] npm:node-version@4.0.2
+[4/4] npm:sax@1.4.2
+MALICIOUS    npm:advanced-korean-search@1.0.1
+    ML score 0.978, threshold 0.094; LLM verdict: malicious
+    - package.json:6  Executes index.js automatically upon installation via the postinstall script hook.
+    - index.js:52  Retrieves the user's public IP address andexfiltrates it to an external webhook URL (webhook.site).
+BENIGN       npm:is-safe-filename@0.1.1
+    ML score 0.006, threshold 0.094: below the threshold, not sent to the LLM
+BENIGN       npm:node-version@4.0.2
+    ML score 0.004, threshold 0.094: below the threshold, not sent to the LLM
+BENIGN       npm:sax@1.4.2
+    ML score 0.116, threshold 0.094; LLM verdict: benign
+
+4 entries, 4 packages: 1 malicious, 3 benign.
+LLM: 2 packages, 0.0023 USD at list price. Scan complete.
+Research prototype: a benign result is not proof that a package is safe.
+
+Exit code: 1 (expected 1)
