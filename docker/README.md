@@ -8,3 +8,9 @@ sudo docker image inspect --format '{{.Id}}' kltn-guarddog:3.2.0
 ```
 
 Hướng dẫn chạy: [docs/guarddog-batch.md](../docs/guarddog-batch.md).
+
+Image `kltn-scan` cho lệnh `kltn scan` (T64): xem [docs/docker-scan.md](../docs/docker-scan.md).
+
+```bash
+docker build -f docker/scan/Dockerfile -t kltn-scan:0.1 .
+```

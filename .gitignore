@@ -51,3 +51,6 @@ Thumbs.db
 .idea/
 
 pytest-cache-files-*/
+
+# Bao cao cua scripts/scan_docker.sh (T64)
+scan-out/

@@ -1,0 +1,7 @@
+# Build context cho docker/scan: chi can src/ va configs/experiments/.
+# Khong bao gio dua du lieu, mau doc, ket qua chay hay khoa API vao image.
+**
+!src/
+!configs/experiments/
+**/__pycache__
+**/*.pyc
