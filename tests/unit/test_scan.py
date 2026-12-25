@@ -8,6 +8,8 @@ import urllib.request
 import pytest
 
 from kltn import cli
+from kltn import scan as scanning
+from kltn.data.archive import Limits
 from kltn.dependencies import fetch as fetching
 from kltn.dependencies.fetch import FetchError, PackageFile, fetch_npm, fetch_pypi
 from kltn.hybrid.pipeline import HybridConfig
@@ -163,6 +165,49 @@ def test_unreadable_archive_is_never_benign(data):
     row, = report["dependencies"]
     assert (code, row["status"], row["ml_score"]) == (2, "inconclusive", None)
     assert row["warnings"]
+
+
+def tgz_with_link():
+    buffer = io.BytesIO()
+    with tarfile.open(fileobj=buffer, mode="w:gz") as archive:
+        info = tarfile.TarInfo("package/index.js")
+        info.size = len(b"eval(x)\n")
+        archive.addfile(info, io.BytesIO(b"eval(x)\n"))
+        link = tarfile.TarInfo("package/lib.js")
+        link.type, link.linkname = tarfile.SYMTYPE, "/etc/passwd"
+        archive.addfile(link)
+    return buffer.getvalue()
+
+
+@pytest.mark.parametrize("score", [0.0, 0.5])  # decided by ML, then by the LLM
+@pytest.mark.parametrize("data", [
+    tgz_with_link(), tgz({"index.js": "eval(x)\n", "b.js": "\0eval(x)"})])
+def test_archive_with_unread_files_keeps_its_score_but_is_never_benign(data, score):
+    report, code = run([dep()], score=score, ask=llm([BENIGN]), file=package(data))
+    row, = report["dependencies"]
+    assert (code, row["status"], row["reason"]) == (2, "inconclusive", "archive_not_fully_read")
+    assert (row["ml_score"], row["warnings"]) == (score, ["files_not_read"])
+
+
+def test_truncated_archive_is_never_benign(monkeypatch):
+    read = scanning.read_archive_bytes
+    monkeypatch.setattr(scanning, "read_archive_bytes",
+                        lambda data, name: read(data, name, Limits(max_files=1)))
+    report, code = run([dep()], score=0.0)
+    row, = report["dependencies"]
+    assert (code, row["status"], row["reason"]) == (2, "inconclusive", "archive_not_fully_read")
+    assert row["warnings"] == ["archive_over_size_limits"]
+
+
+def test_archive_with_unread_files_can_still_be_malicious():
+    report, code = run([dep()], ask=llm([MALICIOUS]), file=package(tgz_with_link()))
+    assert (code, report["dependencies"][0]["status"]) == (1, "malicious")
+
+
+def test_dropped_dataset_metadata_does_not_block_benign():
+    data = tgz({"index.js": "", "package_info-a.json": "{}"})
+    report, code = run([dep()], score=0.0, file=package(data))
+    assert (code, report["dependencies"][0]["warnings"]) == (0, [])
 
 
 def test_llm_stops_after_a_quota_error():

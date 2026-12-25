@@ -96,6 +96,9 @@ def scan_file(dependency: Mapping, file: PackageFile, score: Score, ask_llm: Ask
     content = read_archive_bytes(file.data, file.filename)
     readable = not content.error and bool(content.files)
     features = extract_features(content, ecosystem) if content.files else None
+    # Links, unsafe paths and code files left unread; dataset metadata is dropped on purpose.
+    unread = [path for path, why in features.files_skipped
+              if why != "dataset_metadata"] if features else []
     # A score is not a verdict; an unreadable archive is an ML failure, which the rule routes.
     ml = {"sample_id": f"{ecosystem}:{dependency['package']}@{dependency['version']}",
           "run_id": run_id,
@@ -104,13 +107,15 @@ def scan_file(dependency: Mapping, file: PackageFile, score: Score, ask_llm: Ask
     llm = ask_llm(content, ecosystem, features) if needs_llm(ml, config) else None
     decision = decide(ml, config, llm, run_id)
     status, reason = decision["status"], decision["reason"]
-    if not readable and status == PredictionStatus.BENIGN:
+    if (not readable or content.truncated or unread) and status == PredictionStatus.BENIGN:
         status, reason = str(PredictionStatus.INCONCLUSIVE), "archive_not_fully_read"
     warnings = []
     if content.error or not content.files:
         warnings.append("archive_error" if content.error else "empty_archive")
     if content.truncated:
         warnings.append("archive_over_size_limits")
+    if unread:
+        warnings.append("files_not_read")
     if file.not_scanned:
         warnings.append("other_published_files_not_scanned")
     return {

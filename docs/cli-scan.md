@@ -49,7 +49,7 @@ Tiến độ in ra stderr, báo cáo in ra stdout. Khi chạy trong CI nên coi 
 
 ## Quyết định
 
-Dùng đúng quy tắc trong `configs/experiments/hybrid.toml`: điểm ML dưới 0,094 là `benign`, từ 0,094 trở lên thì hỏi LLM. LLM lỗi hoặc không chắc cho kết quả `inconclusive`. Archive không đọc hết được thì không bao giờ được kết luận `benign`.
+Dùng đúng quy tắc trong `configs/experiments/hybrid.toml`: điểm ML dưới 0,094 là `benign`, từ 0,094 trở lên thì hỏi LLM. LLM lỗi hoặc không chắc cho kết quả `inconclusive`. Archive không đọc hết được thì không bao giờ được kết luận `benign`: archive lỗi, rỗng, vượt giới hạn, hoặc có link, đường dẫn không an toàn hay file mã không đọc được (quá lớn hoặc nhị phân) đều cho `inconclusive` với lý do `archive_not_fully_read`. Điểm ML vẫn được giữ trong báo cáo nếu đọc được một phần.
 
 Báo cáo của mỗi gói gồm điểm ML, ngưỡng, bằng chứng LLM (file, dòng, mô tả) và tối đa 5 dấu hiệu tĩnh. Báo cáo JSON có thêm hash, URL, token và chi phí.
 
