@@ -108,6 +108,20 @@ Kết quả này không chứng minh ba kiểu prompt tốt ngang nhau: với 20
 - Chưa chạy tập test. Số liệu ở đây là validation, không báo cáo như kết quả cuối.
 - Phân tích lỗi: Nhu xác nhận cách xếp 15 gói bị bỏ sót theo nhóm A/B của T54, rồi viết chung với T54.
 
+## Chuẩn bị chạy tập test
+
+Hiếu chốt ngày 24/12/2026: chạy `zero_shot` một lần trên cả tập test của `split_v1`, 1.230 gói (npm 299 độc, 301 lành tính; PyPI 328 độc, 302 lành tính). Danh sách: `data/manifests/llm_test_1230.csv`, gồm cả gói gần trùng để so được với ML và GuardDog trên toàn tập.
+
+Script từ chối chạy khi thiếu `--final`, khi prompt khác với `prompt` trong `llm.toml`, hoặc khi danh sách không khớp `split_v1.csv`. Trước khi chạy, hai người xác nhận không đổi mô hình ML, ngưỡng và các quy tắc nữa.
+
+```bash
+python scripts/run_llm.py run --samples data/manifests/llm_test_1230.csv \
+  --jobs ~/kltn-runs/guarddog-batch-6000-20261207/jobs.json \
+  --strategies zero_shot --final --out-dir ~/kltn-runs/<run test mới> --operator <tên>
+```
+
+Free tier cho 500 request mỗi ngày, nên cần khoảng 3 ngày; chạy lại đúng lệnh trên để tiếp tục. Không tính chỉ số khi run chưa đủ 1.230 gói.
+
 ## Cách chạy
 
 ```bash
@@ -119,4 +133,4 @@ python scripts/run_llm.py report --samples data/manifests/llm_val_200.csv \
   --out-dir ~/kltn-runs/<run> --scores <ml_scores_val.jsonl> --guarddog <thư mục run GuardDog>
 ```
 
-`few_shot` cần thêm `--examples <file.json>`; script chỉ nhận gói thuộc train và có đáp án trùng nhãn. Tập test bị khóa khi chưa có `--final`. Hết quota ngày thì chạy lại cùng lệnh để tiếp tục.
+`few_shot` cần thêm `--examples <file.json>`; script chỉ nhận gói thuộc train và có đáp án trùng nhãn. Hết quota ngày thì chạy lại cùng lệnh để tiếp tục.
