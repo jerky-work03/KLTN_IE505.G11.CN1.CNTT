@@ -1,4 +1,9 @@
-# Demo CLI đọc khai báo dependency
+# Demo
+
+- **Demo chính (T66):** dự án npm mẫu có một gói độc, quét bằng `kltn scan`. Xem [kich-ban.md](kich-ban.md).
+- **Demo ngoại tuyến:** đọc khai báo dependency và lập báo cáo từ dữ liệu giả lập, ở phần dưới.
+
+## Đọc khai báo dependency
 
 Chạy từ thư mục gốc của repo với Python 3.11 trở lên. Dùng fixture giả lập hoặc file dependency của dự án lành tính.
 

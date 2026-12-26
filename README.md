@@ -31,7 +31,7 @@ KLTN_Draft/
 ├── docs/                   # Kiến trúc, giao thức và hướng dẫn đóng góp
 ├── reports/                # Bản thảo, bảng và hình đã chọn
 ├── slides/                 # Slide bảo vệ
-├── demo/                   # Kịch bản và đầu vào demo lành tính
+├── demo/                   # Kịch bản demo và dự án mẫu
 ├── docker/                 # Điểm đặt môi trường phân tích cô lập
 └── azure/                  # Hạ tầng VM hiện có
 ```
