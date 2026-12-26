@@ -74,6 +74,49 @@ def test_javascript_template_and_escaped_literals_are_left_alone():
     assert changes == []  # template interpolation and backslash literals are not simple
 
 
+@pytest.mark.parametrize("prefix", ["f", "b", "r", "rb", "u", "F", "B"])
+@pytest.mark.parametrize("transform", ["string_split", "string_escape"])
+def test_prefixed_python_strings_are_never_rewritten(prefix, transform):
+    text = f'x = {prefix}"https://pastebin.com/a"\n'
+    new_text, changes = o.TRANSFORM_FUNCS[transform](text, "py", 8)
+    assert changes == [] and new_text == text
+
+
+def test_triple_quoted_strings_are_left_alone():
+    text = 'x = """see https://pastebin.com/a for details"""\n'
+    for transform in ("string_split", "string_escape"):
+        _, changes = o.TRANSFORM_FUNCS[transform](text, "py", 8)
+        assert changes == []
+
+
+def test_fstring_interpolation_survives_because_it_is_skipped():
+    # The bug this guards: an f-string rewritten as f("..") would drop {x} and call f().
+    text = 'u = f"https://pastebin.com/{x}"\n'
+    new_text, changes = o.transform_string_split(text, "py", 8)
+    assert changes == [] and new_text == text
+
+
+def test_call_indirection_ignores_calls_inside_strings_and_comments():
+    text = ('note = "run os.system(evil) here"\n'
+            '# also subprocess.Popen(x)\n'
+            'os.system("ok")\n')
+    new_text, changes = o.transform_call_indirection(text, "py", 8)
+    assert len(changes) == 1  # only the real call on the last line
+    assert 'note = "run os.system(evil) here"' in new_text
+    assert "# also subprocess.Popen(x)" in new_text
+    assert 'getattr(os, "system")("ok")' in new_text
+    assert o.syntax_check(new_text, "py") == (True, True)
+
+
+def test_escaped_quote_in_a_string_does_not_desync_the_scanner():
+    text = 'a = "she said \\"hi\\""\nb = "https://pastebin.com/x"\n'
+    new_text, changes = o.transform_string_split(text, "py", 8)
+    assert len(changes) == 1  # only the real target on line 2
+    assert "pastebin.com" not in new_text
+    assert 'a = "she said \\"hi\\""' in new_text
+    assert o.syntax_check(new_text, "py") == (True, True)
+
+
 def test_syntax_check_reverts_a_broken_python_rewrite(monkeypatch):
     def broken(text, language, max_sites):
         return "def (:\n", [o.Change("broken", "", 1, "a", "b")]

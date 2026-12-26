@@ -136,38 +136,93 @@ class _Literal:
     body: str  # the characters between the quotes
 
 
+def _skip_string(text: str, start: int, quote: str, triple: bool) -> int:
+    """Index just past a string that opens at ``start``, honouring escapes and triple quotes."""
+    n = len(text)
+    if triple:
+        close = text.find(quote * 3, start + 3)
+        return n if close < 0 else close + 3
+    j = start + 1
+    while j < n:
+        if text[j] == "\\":
+            j += 2
+            continue
+        if text[j] == quote:
+            return j + 1
+        if text[j] == "\n":  # unterminated single-line string
+            return j
+        j += 1
+    return n
+
+
 def _iter_literals(text: str, language: str) -> Iterable[_Literal]:
+    """Yield only *simple* literals: not prefixed (f/b/r/u), not triple-quoted, no backslash,
+    no newline, no template interpolation. Their value cannot change under split/escape, which
+    is what makes those two transforms behaviour-preserving without a full parser."""
     quotes = "'\"`" if language == "js" else "'\""
     line_comment = "//" if language == "js" else "#"
     i, n = 0, len(text)
     while i < n:
         ch = text[i]
-        two = text[i:i + 2]
-        if two == line_comment:
+        if text.startswith(line_comment, i):
             nl = text.find("\n", i)
             i = n if nl < 0 else nl
             continue
-        if language == "js" and two == "/*":
+        if language == "js" and text.startswith("/*", i):
             close = text.find("*/", i + 2)
             i = n if close < 0 else close + 2
             continue
         if ch in quotes:
-            j = i + 1
-            simple = True
-            while j < n and text[j] != ch:
-                if text[j] in "\\\n" or (ch == "`" and text[j : j + 2] == "${"):
-                    simple = False
-                    break
-                j += 1
-            if j < n and text[j] == ch and simple and j > i + 1:
-                yield _Literal(i, j + 1, ch, text[i + 1 : j])
-                i = j + 1
-                continue
-            # unterminated or non-simple: skip to the matching quote so we do not re-enter it
-            close = text.find(ch, i + 1)
-            i = n if close < 0 else close + 1
+            prefixed = i > 0 and (text[i - 1].isalnum() or text[i - 1] in "_$")
+            triple = text[i:i + 3] in ('"""', "'''")
+            end = _skip_string(text, i, ch, triple)
+            if not prefixed and not triple and end > i + 1 and text[end - 1] == ch:
+                body = text[i + 1 : end - 1]
+                if body and "\\" not in body and "\n" not in body \
+                        and not (ch == "`" and "${" in body):
+                    yield _Literal(i, end, ch, body)
+            i = end
             continue
         i += 1
+
+
+def _mask_noncode(text: str, language: str) -> str:
+    """Return ``text`` with every string and comment blanked to spaces (newlines kept).
+
+    Indices and length are preserved, so a regex run on the mask matches only real code and its
+    spans map straight back onto the original text."""
+    quotes = "'\"`" if language == "js" else "'\""
+    line_comment = "//" if language == "js" else "#"
+    out = list(text)
+
+    def blank(a: int, b: int) -> None:
+        for k in range(a, min(b, len(out))):
+            if out[k] != "\n":
+                out[k] = " "
+
+    i, n = 0, len(text)
+    while i < n:
+        if text.startswith(line_comment, i):
+            nl = text.find("\n", i)
+            end = n if nl < 0 else nl
+            blank(i, end)
+            i = end
+            continue
+        if language == "js" and text.startswith("/*", i):
+            close = text.find("*/", i + 2)
+            end = n if close < 0 else close + 2
+            blank(i, end)
+            i = end
+            continue
+        ch = text[i]
+        if ch in quotes:
+            triple = text[i:i + 3] in ('"""', "'''")
+            end = _skip_string(text, i, ch, triple)
+            blank(i, end)
+            i = end
+            continue
+        i += 1
+    return "".join(out)
 
 
 def _line_of(text: str, index: int) -> int:
@@ -241,21 +296,21 @@ def transform_call_indirection(text: str, language: str,
     """
     attrs = _DANGEROUS_ATTRS_PY if language == "py" else _DANGEROUS_ATTRS_JS
     pattern = re.compile(rf"(?<![\w$.])({_NAME})\.({_NAME})(\s*)\(")
+    masked = _mask_noncode(text, language)  # match only real code, never strings or comments
     changes: list[Change] = []
-    count = 0
-
-    def repl(match: re.Match) -> str:
-        nonlocal count
+    out, cursor = [], 0
+    for match in pattern.finditer(masked):
         obj, attr, gap = match.group(1), match.group(2), match.group(3)
-        if count >= max_sites or attr not in attrs:
-            return match.group(0)
-        count += 1
+        if len(changes) >= max_sites or attr not in attrs:
+            continue
         new = f'getattr({obj}, "{attr}"){gap}(' if language == "py" else f'{obj}["{attr}"]{gap}('
+        out.append(text[cursor : match.start()])
+        out.append(new)
+        cursor = match.end()
         changes.append(Change("call_indirection", "", _line_of(text, match.start()),
                               _snippet(match.group(0)), _snippet(new)))
-        return new
-
-    return pattern.sub(repl, text), changes
+    out.append(text[cursor:])
+    return "".join(out), changes
 
 
 TRANSFORM_FUNCS = {
