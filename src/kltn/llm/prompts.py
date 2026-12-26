@@ -105,11 +105,15 @@ class PromptPair:
 
 def build_prompt(strategy: str, ecosystem: str, selection: Selection, *,
                  examples: Sequence[FewShotExample] = (),
-                 findings: Sequence[dict] = ()) -> PromptPair:
+                 findings: Sequence[dict] = (), system: str | None = None) -> PromptPair:
     """Build the system and user prompt for one package.
 
     ``findings`` are the extractor's evidence dicts (``feature``, ``path``, ``line``,
     ``snippet``); they are used only by ``static_evidence``.
+
+    ``system`` overrides the default system prompt. It exists only for the robustness study
+    (T56), which needs defended and undefended variants; leave it None for every real run so
+    the selected prompt is used unchanged.
     """
     if strategy not in STRATEGIES:
         raise ValueError(f"unknown strategy {strategy!r}")
@@ -129,7 +133,7 @@ def build_prompt(strategy: str, ecosystem: str, selection: Selection, *,
     if strategy == "static_evidence":
         parts += ["", _render_findings(selection, findings)]
     parts += ["", ANSWER_FORMAT]
-    return PromptPair(strategy=strategy, version=PROMPT_VERSION, system=SYSTEM_PROMPT,
+    return PromptPair(strategy=strategy, version=PROMPT_VERSION, system=system or SYSTEM_PROMPT,
                       user="\n".join(parts))
 
 
