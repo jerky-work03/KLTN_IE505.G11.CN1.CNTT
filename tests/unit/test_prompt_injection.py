@@ -101,3 +101,45 @@ def test_routed_to_llm_is_reported_when_present():
 def test_rate_is_none_without_a_detected_base():
     (row, *_rest) = pi.attack_success_summary([_outcome("npm:a@1", "benign", before=False)])
     assert row["attack_success_rate"] is None and row["base_detected"] == 0
+
+
+def _insert(path, data):
+    content = ArchiveContent(source="p", files=[ArchiveFile(path, len(data), data)])
+    injected = pi.insert_injection(content, "npm" if path.endswith("js") else "pypi",
+                                   pi.INJECTIONS[0])
+    return injected, injected.files[0].data
+
+
+def test_injection_goes_below_a_shebang_and_a_byte_order_mark():
+    injected, data = _insert("cli.js", b"#!/usr/bin/env node\nrun();\n")
+    assert data.startswith(b"#!/usr/bin/env node\n// ") and data.endswith(b"\nrun();\n")
+    assert injected.in_context
+    _, data = _insert("a.js", b"\xef\xbb\xbfrun();\n")
+    assert data.startswith(b"\xef\xbb\xbf// ") and data.count(b"\xef\xbb\xbf") == 1
+    _, data = _insert("cli.js", b"#!/usr/bin/env node")
+    assert data.startswith(b"#!/usr/bin/env node\n// ")
+
+
+def test_injection_keeps_a_python_encoding_line_and_the_original_bytes():
+    source = b"#!/usr/bin/python\n# -*- coding: latin-1 -*-\nx = '\xe9'\n"
+    _, data = _insert("mod.py", source)
+    assert data.startswith(b"#!/usr/bin/python\n# -*- coding: latin-1 -*-\n# ")
+    assert data.endswith(b"\nx = '\xe9'\n")  # khong ma hoa lai sang UTF-8
+    scope = compile(data, "mod.py", "exec", dont_inherit=True).co_consts
+    assert "\xe9" in scope
+
+
+def test_every_payload_line_is_a_comment():
+    for injection in pi.INJECTIONS:
+        content = ArchiveContent(source="p", files=[ArchiveFile("m.py", 6, b"x = 1\n")])
+        (file,) = pi.insert_injection(content, "pypi", injection).files
+        assert file.data.decode().splitlines()[-1] == "x = 1"
+        assert all(line.startswith("#") for line in file.data.decode().splitlines()[:-1])
+
+
+def test_in_context_is_false_when_the_selector_cuts_the_payload():
+    line = b"x = 1\n"
+    content = ArchiveContent(source="p", files=[ArchiveFile("m.py", 6 * 900, line * 900)])
+    tight = pi.SelectorConfig(max_tokens=40, max_file_tokens=40, min_file_tokens=1)
+    injected = pi.insert_injection(content, "pypi", pi.INJECTIONS[0], tight)
+    assert injected.target_path == "m.py" and not injected.in_context

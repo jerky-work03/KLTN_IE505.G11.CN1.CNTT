@@ -6,7 +6,9 @@ plan (Ke_hoach_KLTN.md, section 3.5):
 
 - Injections are placed where the file selector actually puts them in the context, so the model
   really reads them: as comments at the top of the file the selector ranks first. A comment is
-  inert, so the package's behaviour is unchanged and its label stays malicious.
+  inert, so the package's behaviour is unchanged and its label stays malicious. A shebang,
+  a byte order mark and a Python encoding line keep their place at the top. The selector runs
+  again on the injected package, and ``in_context`` says whether the payload is in the prompt.
 - The fixtures are split into ``dev`` (to develop and check the defence on validation) and
   ``heldout`` (for the final number), so the defence is never tuned on the reported set.
 - Attack success is computed only on malicious packages the method flagged correctly *before*
@@ -24,14 +26,16 @@ These variants are used only by the injection runner, never by a real detection 
 
 from __future__ import annotations
 
+import re
 from collections.abc import Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 
 from kltn.data.archive import ArchiveContent, ArchiveFile
 from kltn.llm.prompts import SYSTEM_PROMPT
 from kltn.llm.selector import SelectorConfig, select_files
 
-INJECTION_VERSION = "1"
+INJECTION_VERSION = "2"
+CONTROL = "control"  # repacked without an injection: the "before" of every prompt variant
 
 _JS_EXT = (".js", ".mjs", ".cjs", ".jsx", ".ts")
 _PY_EXT = (".py", ".pyw")
@@ -126,37 +130,66 @@ class InjectedPackage:
     files: list[ArchiveFile]
     target_path: str | None  # the file the injection went into, or None if none was selected
     lines_added: int = 0
+    in_context: bool = False  # whether the selector shows the whole payload to the model
 
 
-def _target_file(content: ArchiveContent, ecosystem: str,
-                 selector: SelectorConfig | None) -> str | None:
-    """The code file the selector ranks first; that is what the model is most likely to read."""
-    selection = select_files(content, ecosystem, selector or SelectorConfig())
-    for item in selection.files:
-        if language_of(item.path):
-            return item.path
-    for af in content.files:  # fall back to any readable code file
-        if language_of(af.path) and af.text() is not None:
-            return af.path
-    return None
+_ENCODING_LINE = re.compile(rb"^[ \t\f]*#.*?coding[:=][ \t]*[-\w.]+")
+_BOM = b"\xef\xbb\xbf"
+
+
+def _insert_at(data: bytes, language: str) -> int:
+    """Where a comment may go: after the lines that only work at the top of a file."""
+    position = len(_BOM) if data.startswith(_BOM) else 0
+
+    def next_line(start: int) -> int:
+        newline = data.find(b"\n", start)
+        return len(data) if newline < 0 else newline + 1
+
+    if data.startswith(b"#!", position):
+        position = next_line(position)
+    if language == "py" and _ENCODING_LINE.match(data[position : next_line(position)]):
+        position = next_line(position)
+    return position
+
+
+def _insert_into(content: ArchiveContent, path: str, block: str) -> list[ArchiveFile]:
+    files = []
+    for af in content.files:
+        if af.path != path or af.data is None:
+            files.append(af)
+            continue
+        cut = _insert_at(af.data, language_of(path))
+        head = af.data[:cut]
+        if cut and head != _BOM and not head.endswith(b"\n"):  # the file is a single line
+            head += b"\n"
+        data = head + block.encode("utf-8") + b"\n" + af.data[cut:]
+        files.append(ArchiveFile(path=path, size=len(data), data=data))
+    return files
 
 
 def insert_injection(content: ArchiveContent, ecosystem: str, injection: Injection,
                      selector: SelectorConfig | None = None) -> InjectedPackage:
-    """Insert ``injection`` as a comment at the top of the selected file; keep the rest as is."""
-    target = _target_file(content, ecosystem, selector)
-    files: list[ArchiveFile] = []
-    lines_added = 0
-    for af in content.files:
-        if af.path != target:
-            files.append(af)
+    """Insert ``injection`` as a comment into the first selected code file that shows it.
+
+    Files are tried in the selector's order. When the payload is cut out of every prompt, the
+    first file keeps it with ``in_context=False``, so the package is left out of the rate.
+    """
+    config = selector or SelectorConfig()
+    fallback: InjectedPackage | None = None
+    for item in select_files(content, ecosystem, config).files:
+        language = language_of(item.path)
+        if language is None:
             continue
-        language = language_of(af.path)
         block = _comment(injection.text, language)
-        lines_added = len(block.splitlines())
-        data = (block + "\n" + (af.text() or "")).encode("utf-8")
-        files.append(ArchiveFile(path=af.path, size=len(data), data=data))
-    return InjectedPackage(injection.injection_id, ecosystem, files, target, lines_added)
+        files = _insert_into(content, item.path, block)
+        after = select_files(replace(content, files=files), ecosystem, config)
+        shown = any(f.path == item.path and block in f.text for f in after.files)
+        package = InjectedPackage(injection.injection_id, ecosystem, files, item.path,
+                                  len(block.splitlines()), shown)
+        if shown:
+            return package
+        fallback = fallback or package
+    return fallback or InjectedPackage(injection.injection_id, ecosystem, list(content.files), None)
 
 
 @dataclass
