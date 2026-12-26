@@ -36,6 +36,8 @@ Bảng từng bằng chứng: `results/tables/llm_explain_scores.csv`; bảng t�
 | Đủ thuyết phục | 22/30 | 23/30 | 27/30 | 0,73 | **24/30** | 12/15 | 12/15 |
 | Bỏ sót hành vi chính | 9/30 | 1/30 | 22/30 | 0,15 | **1/30** | 1/15 | 0/15 |
 
+Kappa của Vị trí và Mô tả tính trên ba mức 0/1/2. Nếu gộp Vị trí còn hai mức (đạt 2 điểm hay không) thì kappa là 0,55; Mô tả không đổi vì không ai chấm 0.
+
 - Các bằng chứng không đạt 2 điểm đều được 1 điểm, không có điểm 0 sau khi thống nhất.
 - Vị trí 1 điểm (5 bằng chứng, gói 11, 12, 19, 24, 29): đúng file nhưng sai dòng hoặc không ghi dòng.
 - Mô tả 1 điểm (6 bằng chứng, đều là PyPI): gói 16, 17, 20, 22, 25, 26. Lỗi thường gặp là nói quá so với mã, ví dụ nói lấy token trong khi mã chỉ liệt kê service account, hoặc nói chạy khi import trong khi file đó không được import tự động.
@@ -63,7 +65,7 @@ Các con số này chỉ cho biết vị trí có tồn tại, không cho biết
 ## Giới hạn
 
 - Mẫu chỉ gồm các lần LLM kết luận đúng là độc. LLM không giải thích 100 gói lành tính và 17 gói độc bị bỏ sót, và không báo nhầm gói nào, nên không đánh giá được lời giải thích của các lần sai.
-- Kappa của "Có bịa chi tiết" và "Bỏ sót hành vi chính" gần 0, nên hai tiêu chí này chỉ đáng tin ở mức kết quả đã thống nhất, không phải ở mức chấm độc lập.
+- Kappa của "Có bịa chi tiết" và "Bỏ sót hành vi chính" thấp một phần do tỉ lệ "Có" thấp (nghịch lý kappa), một phần do hai người áp dụng tiêu chí khác nhau khi chưa xem được mã đầy đủ: Hiếu chấm "Có" 8/41 và 9/30, Nhu 1/41 và 1/30. Ở PyPI, Nhu không chấm "Có" lần nào nên kappa bằng 0 là trường hợp suy biến. Vì vậy hai tiêu chí này chỉ đáng tin ở mức kết quả đã thống nhất, không phải ở mức chấm độc lập.
 - Kết quả thống nhất dựa trên đề xuất do một LLM khác soạn rồi hai người duyệt, nên không hoàn toàn độc lập với LLM.
 - 0/41 bịa chi tiết không có nghĩa là LLM không bao giờ bịa.
 - 30 gói là mẫu nhỏ; khi báo cáo phải kèm số đếm, không chỉ tỉ lệ.
