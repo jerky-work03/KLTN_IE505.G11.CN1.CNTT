@@ -18,6 +18,8 @@ Thư mục này chỉ chứa bảng và hình đã tổng hợp, không chứa m
 | `tables/val200_methods.csv` | GuardDog và ML trên đúng 200 gói của T46, để ghép với dòng LLM và pipeline trong `docs/llm-eval.md` thành bảng 4 phương án | T50, T52 | `scripts/group_tables.py --extra …` | 6 |
 | `tables/val200_routing.csv` | Định tuyến trên 200 gói: gọi LLM 112/200 | T51 | như trên | 6 |
 | `tables/val200_category.csv` | Recall theo loại tấn công trên 200 gói | T53 | như trên | 6 |
+| `tables/llm_explain_summary.csv` | Chấm thủ công lời giải thích của LLM (30 gói, 41 bằng chứng): điểm của Hiếu, Nhu, kết quả thống nhất, độ đồng thuận và Cohen's kappa, chung và theo npm/PyPI | T57 | Tổng hợp từ phiếu chấm (ngoài Git) | 6 |
+| `tables/llm_explain_scores.csv` | Điểm từng bằng chứng của hai người và điểm thống nhất, không kèm mã | T57 | như trên | 6 |
 
 ## Hình
 
@@ -28,11 +30,10 @@ Thư mục này chỉ chứa bảng và hình đã tổng hợp, không chứa m
 
 ## Kết quả LLM nằm ở `docs/`
 
-Dòng LLM và pipeline của bảng 4 phương án, so sánh ba kiểu prompt, chi phí và độ trễ (T46, T47) nằm trong `docs/llm-eval.md`; tiêu chí và mẫu chấm lời giải thích (T57) nằm trong `docs/llm-explanations.md` và `data/manifests/llm_explain_30.csv`.
+Dòng LLM và pipeline của bảng 4 phương án, so sánh ba kiểu prompt, chi phí và độ trễ (T46, T47) nằm trong `docs/llm-eval.md`; tiêu chí, kết quả và mẫu chấm lời giải thích (T57) nằm trong `docs/llm-explanations.md` và `data/manifests/llm_explain_30.csv`.
 
 ## Còn thiếu (sau khi chạy test)
 
 - [ ] `tables/test_methods.csv`, `test_routing.csv`, `test_category.csv`: chạy `scripts/group_tables.py --part test --final` một lần.
 - [ ] Chi phí và độ trễ LLM trên test (T47).
 - [ ] Kết quả robustness (T55 làm rối mã, T56 prompt injection).
-- [ ] Bảng tổng hợp chấm lời giải thích của hai người (T57).
