@@ -1,0 +1,339 @@
+"""Tao cap mau goc/obfuscation va tong hop ty le ne phat hien (T55, RQ4).
+
+Khong chay mau: chi doc archive trong bo nho, viet lai ma nguon theo cac phep bien doi da
+dang ky truoc trong kltn.robustness.obfuscation, roi ghi lai thanh archive moi.
+
+build: tao cac cap mau va cac dau vao cho tung phuong phap chay lai tren VM.
+
+    PYTHONPATH=src python scripts/run_robustness.py build \
+      --jobs ~/kltn-runs/<run>/jobs_malicious.json --out-dir ~/kltn-runs/robustness-<ngay>
+
+  Dau ra trong --out-dir (nam ngoai Git):
+    archives/<transform>/*.tar.gz   archive da bien doi (de GuardDog/pipeline quet lai)
+    jobs_<transform>.json           jobs cho archive da bien doi (dung schema voi guarddog/run_hybrid)
+    pairs.jsonl                     moi cap: sha256 goc/moi, so cho sua, ket qua kiem tra cu phap
+    static_signals.csv              chenh lech tin hieu tinh goc/bien doi (proxy cho ML, khong can model)
+    build_config.json               cau hinh va hash dau vao
+
+  Chay lai cac phuong phap tren archive da bien doi (tren VM):
+    - GuardDog: tro batch_driver vao jobs_<transform>.json (mot run moi cho moi transform).
+    - ML/Hybrid/LLM: dung run_hybrid voi --jobs jobs_<transform>.json va diem ML tuong ung.
+  Nhan va sample_id khong vao prompt; archive bien doi chi dung de do do ben, khong phai du lieu that.
+
+evaluate: ghep du doan goc va du doan sau bien doi thanh bang ty le ne phat hien.
+
+    PYTHONPATH=src python scripts/run_robustness.py evaluate --split data/manifests/split_v1.csv \
+      --original guarddog=~/r/gd_before.jsonl ml=~/r/ml_before.jsonl \
+      --transformed guarddog:string_split=~/r/gd_split.jsonl ml:string_split=~/r/ml_split.jsonl \
+      --out-dir ~/kltn-runs/robustness-<ngay>
+
+Quy tac do (Ke_hoach_KLTN.md 3.5): tap chi co mau doc, nen bao recall truoc/sau va ty le ne.
+Goc cua moi phuong phap la cac goi chinh phuong phap do bat dung truoc khi bien doi; mau doc
+quet loi hay khong co du doan tinh la BO SOT, khong bao gio la lanh tinh.
+"""
+
+from __future__ import annotations
+
+import argparse
+import csv
+import hashlib
+import io
+import json
+import subprocess
+import sys
+import tarfile
+from collections.abc import Iterable, Mapping, Sequence
+from datetime import UTC, datetime
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT / "src"))
+
+from kltn.data.archive import ArchiveContent, read_archive
+from kltn.evaluation.compare import match_key
+from kltn.features.extractor import extract_features
+from kltn.features.schema import FEATURE_GROUPS
+from kltn.robustness.obfuscation import (
+    OBFUSCATION_VERSION,
+    PRE_REGISTERED,
+    Pairing,
+    evasion_summary,
+    transform_archive,
+)
+
+# Tin hieu tinh dung lam proxy cho ML: cac nhom dac trung ve hanh vi nguy hiem va lam roi.
+SIGNAL_GROUPS = ("install", "behavior", "obfuscation")
+SIGNAL_FEATURES = [name for group in SIGNAL_GROUPS for name in FEATURE_GROUPS[group]]
+
+
+def sha256_file(path: Path) -> str:
+    return hashlib.sha256(path.read_bytes()).hexdigest()
+
+
+def read_jsonl(path: Path) -> list[dict]:
+    if not path.exists():
+        return []
+    return [json.loads(line) for line in path.read_text(encoding="utf-8").splitlines()
+            if line.strip()]
+
+
+def _commit() -> str:
+    try:
+        return subprocess.run(["git", "rev-parse", "HEAD"], capture_output=True, text=True,
+                              check=True, cwd=ROOT).stdout.strip()
+    except (OSError, subprocess.CalledProcessError):
+        return "UNRECORDED"
+
+
+def _top_prefix(ecosystem: str, package: str, version: str) -> str:
+    """Thu muc boc ngoai de GuardDog va trinh doc nhan ra goi (npm: package/, PyPI: ten-ver/)."""
+    if ecosystem == "npm":
+        return "package"
+    safe = package.replace("/", "-").lstrip("@") or "package"
+    return f"{safe}-{version}" if version else safe
+
+
+def write_targz(files: Iterable, prefix: str, out_path: Path) -> str:
+    """Ghi cac file (ArchiveFile co data) thanh .tar.gz co thu muc boc ngoai; tra sha256."""
+    out_path.parent.mkdir(parents=True, exist_ok=True)
+    buffer = io.BytesIO()
+    with tarfile.open(fileobj=buffer, mode="w:gz", format=tarfile.USTAR_FORMAT) as tar:
+        for af in files:
+            if af.data is None:
+                continue
+            info = tarfile.TarInfo(name=f"{prefix}/{af.path}")
+            info.size = len(af.data)
+            info.mtime = 0  # co dinh de archive tai lap duoc
+            tar.addfile(info, io.BytesIO(af.data))
+    data = buffer.getvalue()
+    out_path.write_bytes(data)
+    return hashlib.sha256(data).hexdigest()
+
+
+def _content_of(obf, source: str, formats: list[str]) -> ArchiveContent:
+    return ArchiveContent(source=source, files=obf.files, formats=list(formats))
+
+
+def _signal_counts(content: ArchiveContent, ecosystem: str) -> dict[str, float]:
+    features = extract_features(content, ecosystem).features
+    return {name: features[name] for name in SIGNAL_FEATURES}
+
+
+def build_command(args: argparse.Namespace) -> int:
+    transforms = args.transforms or list(PRE_REGISTERED)
+    unknown = [t for t in transforms if t not in PRE_REGISTERED]
+    if unknown:
+        print(f"Phep bien doi khong co trong danh sach da dang ky: {unknown}", file=sys.stderr)
+        return 2
+    jobs_path = args.jobs.expanduser()
+    jobs = json.loads(jobs_path.read_text(encoding="utf-8"))
+    jobs = [j for j in jobs if j.get("label", "malicious") == "malicious"]
+    jobs.sort(key=lambda j: hashlib.sha256(match_key(j["sample_id"]).encode()).hexdigest())
+    if args.limit is not None:
+        jobs = jobs[: args.limit]
+
+    out = args.out_dir.expanduser()
+    out.mkdir(parents=True, exist_ok=True)
+    transformed_jobs: dict[str, list[dict]] = {t: [] for t in transforms}
+    pairs: list[dict] = []
+    signal_rows: list[dict] = []
+    skipped: list[dict] = []
+
+    for job in jobs:
+        sample_id, ecosystem = job["sample_id"], job["ecosystem"]
+        archive = Path(job["archive_path"])
+        try:
+            digest = sha256_file(archive)
+        except OSError:
+            skipped.append({"sample_id": sample_id, "reason": "archive_unreadable"})
+            continue
+        if digest != job["sha256"].lower():
+            skipped.append({"sample_id": sample_id, "reason": "archive_hash_mismatch"})
+            continue
+        content = read_archive(archive)
+        if content.error or not content.files:
+            skipped.append({"sample_id": sample_id, "reason": content.error or "empty_archive"})
+            continue
+        base_signals = _signal_counts(content, ecosystem)
+        prefix = _top_prefix(ecosystem, job.get("package", ""), job.get("version", ""))
+
+        for transform in transforms:
+            obf = transform_archive(content, ecosystem, transform)
+            new_content = _content_of(obf, content.source, content.formats)
+            arc_path = out / "archives" / transform / f"{match_key(sample_id).replace('/', '_')}.tar.gz"
+            new_sha = write_targz(obf.files, prefix, arc_path)
+            transformed_jobs[transform].append({
+                "index": len(transformed_jobs[transform]) + 1,
+                "sample_id": sample_id, "ecosystem": ecosystem,
+                "package": job.get("package", ""), "version": job.get("version", ""),
+                "archive_path": str(arc_path), "sha256": new_sha,
+                "group": f"obf_{transform}",
+            })
+            new_signals = _signal_counts(new_content, ecosystem)
+            pairs.append({
+                "sample_id": sample_id, "ecosystem": ecosystem, "transform": transform,
+                "sha256_before": digest, "sha256_after": new_sha,
+                "changes": obf.change_count, "changed_files": obf.changed_files,
+                "files": [{"path": r.path, "changes": len(r.changes),
+                           "syntax_checked": r.syntax_checked, "syntax_ok": r.syntax_ok,
+                           "reverted": r.reverted} for r in obf.results if r.changes or r.reverted],
+            })
+            row = {"sample_id": sample_id, "ecosystem": ecosystem, "transform": transform}
+            for name in SIGNAL_FEATURES:
+                row[f"{name}_before"] = base_signals[name]
+                row[f"{name}_after"] = new_signals[name]
+            signal_rows.append(row)
+
+    for transform, rows in transformed_jobs.items():
+        (out / f"jobs_{transform}.json").write_text(
+            json.dumps(rows, indent=2, ensure_ascii=True) + "\n", encoding="utf-8")
+    _write_jsonl(out / "pairs.jsonl", pairs)
+    _write_signals_csv(out / "static_signals.csv", signal_rows)
+    config = {
+        "run_id": out.name, "project_commit": args.commit or _commit(),
+        "obfuscation_version": OBFUSCATION_VERSION, "transforms": transforms,
+        "operator": args.operator, "base_samples": len(jobs) - len(skipped),
+        "skipped": skipped, "jobs_sha256": sha256_file(jobs_path),
+        "created": datetime.now(UTC).isoformat(timespec="seconds"),
+    }
+    (out / "build_config.json").write_text(json.dumps(config, indent=2) + "\n", encoding="utf-8")
+    print(f"Da tao {len(pairs)} cap tu {config['base_samples']} mau, bo qua {len(skipped)}.")
+    print(_signal_evasion_table(signal_rows))
+    return 0
+
+
+def _write_jsonl(path: Path, rows: Iterable[Mapping]) -> None:
+    with path.open("w", encoding="utf-8", newline="\n") as stream:
+        for row in rows:
+            stream.write(json.dumps(row, ensure_ascii=False) + "\n")
+
+
+def _write_signals_csv(path: Path, rows: list[dict]) -> None:
+    fields = ["sample_id", "ecosystem", "transform"]
+    for name in SIGNAL_FEATURES:
+        fields += [f"{name}_before", f"{name}_after"]
+    with path.open("w", encoding="utf-8", newline="") as stream:
+        writer = csv.DictWriter(stream, fieldnames=fields)
+        writer.writeheader()
+        writer.writerows(rows)
+
+
+def _signal_evasion_table(rows: list[dict]) -> str:
+    """Proxy cho ML: ty le mau co it nhat mot tin hieu bi mat sau bien doi, theo transform."""
+    by_transform: dict[str, list[dict]] = {}
+    for row in rows:
+        by_transform.setdefault(row["transform"], []).append(row)
+    out = ["", "Tin hieu tinh (proxy ML): mau mat it nhat mot tin hieu / tong mau co tin hieu",
+           "| Transform | Mau co tin hieu | Mat >=1 tin hieu | Ty le |", "|---|---|---|---|"]
+    for transform, items in sorted(by_transform.items()):
+        had = [r for r in items if any(r[f"{n}_before"] for n in SIGNAL_FEATURES)]
+        lost = [r for r in had if any(r[f"{n}_after"] < r[f"{n}_before"] for n in SIGNAL_FEATURES)]
+        rate = f"{len(lost) / len(had):.4f}" if had else "-"
+        out.append(f"| {transform} | {len(had)} | {len(lost)} | {rate} |")
+    return "\n".join(out)
+
+
+def _load_predictions(path: Path, truth: Mapping[str, dict]) -> dict[str, bool]:
+    """match_key -> True khi du doan la malicious; mau doc thieu du doan coi nhu khong bat."""
+    flags: dict[str, bool] = {}
+    for record in read_jsonl(path.expanduser()):
+        key = match_key(record["sample_id"])
+        if key in truth:
+            flags[key] = record.get("status") == "malicious" or record.get("label") == "malicious"
+    return flags
+
+
+def _parse_assignments(items: Sequence[str], two_level: bool) -> dict:
+    out: dict = {}
+    for item in items:
+        name, sep, value = item.partition("=")
+        if not sep:
+            raise ValueError(f"can dang key=path, nhan duoc {item!r}")
+        if two_level:
+            method, _, transform = name.partition(":")
+            if not transform:
+                raise ValueError(f"can method:transform=path, nhan duoc {item!r}")
+            out[(method, transform)] = Path(value)
+        else:
+            out[name] = Path(value)
+    return out
+
+
+def evaluate_command(args: argparse.Namespace) -> int:
+    truth: dict[str, dict] = {}
+    with args.split.expanduser().open(encoding="utf-8", newline="") as source:
+        for r in csv.DictReader(source):
+            if r["label"] == "malicious":
+                truth[match_key(r["sample_id"])] = r
+    try:
+        before = _parse_assignments(args.original, two_level=False)
+        after = _parse_assignments(args.transformed, two_level=True)
+    except ValueError as exc:
+        print(f"Tham so sai: {exc}", file=sys.stderr)
+        return 2
+
+    before_flags = {method: _load_predictions(path, truth) for method, path in before.items()}
+    pairings: list[Pairing] = []
+    for (method, transform), path in sorted(after.items()):
+        if method not in before_flags:
+            print(f"Thieu du doan goc cho phuong phap {method!r}.", file=sys.stderr)
+            return 2
+        after_flags = _load_predictions(path, truth)
+        base = before_flags[method]
+        keys = set(base) | set(after_flags)
+        for key in sorted(keys):
+            sample_id = (truth[key]["sample_id"] if key in truth else key)
+            pairings.append(Pairing(
+                sample_id=sample_id, method=method, transform=transform,
+                detected_before=base.get(key, False), detected_after=after_flags.get(key, False)))
+
+    summary = evasion_summary(pairings)
+    out = args.out_dir.expanduser()
+    out.mkdir(parents=True, exist_ok=True)
+    (out / "evasion_summary.json").write_text(
+        json.dumps({"rows": summary}, indent=2) + "\n", encoding="utf-8")
+    print(format_evasion_table(summary))
+    return 0
+
+
+def format_evasion_table(rows: Sequence[Mapping]) -> str:
+    def show(value) -> str:
+        return "-" if value is None else f"{value:.4f}"
+
+    header = ("| Phuong phap | Transform | Mau | Bat truoc | Bat sau | Ne | Ty le ne "
+              "| Recall truoc | Recall sau |")
+    out = [header, "|---|---|---|---|---|---|---|---|---|"]
+    for r in rows:
+        out.append(
+            f"| {r['method']} | {r['transform']} | {r['samples']} | {r['detected_before']} | "
+            f"{r['detected_after']} | {r['evaded']} | {show(r['evasion_rate'])} | "
+            f"{show(r['recall_before'])} | {show(r['recall_after'])} |")
+    return "\n".join(out)
+
+
+def main(argv: list[str] | None = None) -> int:
+    parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+    commands = parser.add_subparsers(dest="command", required=True)
+
+    build = commands.add_parser("build", help="tao cap mau goc/obfuscation")
+    build.add_argument("--jobs", type=Path, required=True)
+    build.add_argument("--transforms", nargs="*", help="mac dinh: tat ca phep da dang ky")
+    build.add_argument("--out-dir", type=Path, required=True)
+    build.add_argument("--limit", type=int, help="chi lay N mau, chon theo hash cua sample_id")
+    build.add_argument("--operator", default="UNRECORDED")
+    build.add_argument("--commit", help="commit cua code khi chay ngoai Git")
+    build.set_defaults(handler=build_command)
+
+    ev = commands.add_parser("evaluate", help="ghep du doan truoc/sau thanh bang ty le ne")
+    ev.add_argument("--split", type=Path, default=ROOT / "data/manifests/split_v1.csv")
+    ev.add_argument("--original", nargs="+", required=True, metavar="method=path")
+    ev.add_argument("--transformed", nargs="+", required=True, metavar="method:transform=path")
+    ev.add_argument("--out-dir", type=Path, required=True)
+    ev.set_defaults(handler=evaluate_command)
+
+    args = parser.parse_args(argv)
+    return args.handler(args)
+
+
+if __name__ == "__main__":
+    sys.exit(main())
