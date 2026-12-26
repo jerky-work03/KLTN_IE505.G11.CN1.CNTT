@@ -1,6 +1,6 @@
 # Đánh giá thủ công lời giải thích của LLM (T57)
 
-**Trạng thái:** đã chốt mẫu và tiêu chí ngày 24/12/2026, chưa chấm.
+**Trạng thái:** chốt mẫu và tiêu chí ngày 24/12/2026; hai người chấm riêng xong và thống nhất các chỗ khác nhau ngày 26/12/2026.
 
 Mục tiêu: khi LLM kết luận một gói là độc, bằng chứng nó đưa ra (file, dòng, mô tả) có đúng với mã và có giúp người đọc hiểu lý do không.
 
@@ -24,6 +24,31 @@ Hiếu và Nhu chấm riêng, sau đó mới so kết quả. Điểm ban đầu 
 
 Phiếu chấm chứa đoạn mã của gói độc nên không đưa lên Git. Xem mã đầy đủ dạng văn bản trên VM: `bash ~/explain-20261224/xem.sh <số thứ tự gói>`.
 
+## Kết quả
+
+Bảng từng bằng chứng: `results/tables/llm_explain_scores.csv`; bảng tổng hợp theo hệ sinh thái: `results/tables/llm_explain_summary.csv`. Cột Hiếu, Nhu và độ đồng thuận tính trên điểm chấm riêng ban đầu; cột Thống nhất là kết quả sau khi hai người duyệt.
+
+| Tiêu chí | Hiếu | Nhu | Chấm giống nhau | Cohen's kappa | Thống nhất | npm | PyPI |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| Vị trí 2 điểm | 30/41 | 36/41 | 34/41 | 0,48 | **36/41** | 21/23 | 15/18 |
+| Mô tả 2 điểm | 33/41 | 32/41 | 32/41 | 0,33 | **35/41** | 23/23 | 12/18 |
+| Có bịa chi tiết | 8/41 | 1/41 | 32/41 | -0,05 | **0/41** | 0/23 | 0/18 |
+| Đủ thuyết phục | 22/30 | 23/30 | 27/30 | 0,73 | **24/30** | 12/15 | 12/15 |
+| Bỏ sót hành vi chính | 9/30 | 1/30 | 22/30 | 0,15 | **1/30** | 1/15 | 0/15 |
+
+- Các bằng chứng không đạt 2 điểm đều được 1 điểm, không có điểm 0 sau khi thống nhất.
+- Vị trí 1 điểm (5 bằng chứng, gói 11, 12, 19, 24, 29): đúng file nhưng sai dòng hoặc không ghi dòng.
+- Mô tả 1 điểm (6 bằng chứng, đều là PyPI): gói 16, 17, 20, 22, 25, 26. Lỗi thường gặp là nói quá so với mã, ví dụ nói lấy token trong khi mã chỉ liệt kê service account, hoặc nói chạy khi import trong khi file đó không được import tự động.
+- Gói 2 bị bỏ sót hành vi chính: LLM nêu tiến trình con được chạy nhưng không nói file đó làm gì.
+
+### Cách thống nhất
+
+Hai người khác nhau ở ít nhất một tiêu chí trên 17/41 bằng chứng. Claude đọc mã (không chạy) và soạn đề xuất cho 17 hàng này; Hiếu và Nhu duyệt cả 17, trong đó ba hàng (gói 7, 16, 25) Claude chỉ nêu hướng nghiêng về, hai người chọn kết luận. Điểm chấm riêng không bị sửa.
+
+- Nguyên nhân lệch chính: phiếu chấm cắt các dòng quá dài hoặc chỉ hiện một đoạn mã. Khi chưa xác minh được, Hiếu thường chấm "Có bịa" và "Có bỏ sót", còn Nhu chấm "Không". Đọc mã đầy đủ cho thấy mô tả của LLM đúng ở cả 6 gói thuộc trường hợp này (11, 12, 19, 23, 24, 29).
+- Lệch về Vị trí chủ yếu do cách áp dụng mức cho phép ±3 dòng.
+- Ba bằng chứng (gói 12 `app.js`, gói 24, gói 29) được cả hai chấm Mô tả 1 vì chưa xem được mã, sau đó nâng lên 2. Đây là thay đổi ngoài những chỗ hai người khác nhau. Nếu giữ nguyên, Mô tả 2 điểm là 32/41.
+
 ## Kiểm tra tự động trên cả 111 bằng chứng
 
 | Kiểm tra | Số lượng |
@@ -38,5 +63,8 @@ Các con số này chỉ cho biết vị trí có tồn tại, không cho biết
 ## Giới hạn
 
 - Mẫu chỉ gồm các lần LLM kết luận đúng là độc. LLM không giải thích 100 gói lành tính và 17 gói độc bị bỏ sót, và không báo nhầm gói nào, nên không đánh giá được lời giải thích của các lần sai.
+- Kappa của "Có bịa chi tiết" và "Bỏ sót hành vi chính" gần 0, nên hai tiêu chí này chỉ đáng tin ở mức kết quả đã thống nhất, không phải ở mức chấm độc lập.
+- Kết quả thống nhất dựa trên đề xuất do một LLM khác soạn rồi hai người duyệt, nên không hoàn toàn độc lập với LLM.
+- 0/41 bịa chi tiết không có nghĩa là LLM không bao giờ bịa.
 - 30 gói là mẫu nhỏ; khi báo cáo phải kèm số đếm, không chỉ tỉ lệ.
 - Tiêu chí được viết sau khi đã kiểm tra tự động và đọc lướt câu trả lời, nhưng trước khi chấm.
