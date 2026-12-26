@@ -1,4 +1,4 @@
-status = "draft"
+status = "selected"  # chốt 26/12/2026; run test llm-test-20261226 bắt đầu trước PR này trên commit 2bf3bf5, cấu hình không đổi (chỉ đổi status và ghi chú)
 method = "guarddog"
 version = "3.2.0"
 # Image built from docker/guarddog/Dockerfile; the id pins GuardDog, its rules and Python deps.
@@ -13,7 +13,8 @@ container_timeout_seconds = 180
 limits = { cpu = 1, memory_mib = 1024, pids = 128, unpacked_mib = 128, single_file_mib = 32, source_files = 5000 }
 # Chosen 14/12/2026 on the validation split only (scripts/guarddog/select_threshold.py):
 # highest pooled npm+PyPI F1, run guarddog-batch-6000-20261207, split_v0_provisional.csv
-# (sha256 9e934b3366e18733f2e26422fda45eacf20124f542a9b12037c490dd87a23e34).
+# (sha256 9e934b3366e18733f2e26422fda45eacf20124f542a9b12037c490dd87a23e34, bản CRLF trên VM).
+# split_v1.csv có cùng nội dung (sha256 94ba36ceaa5daf68cd6bb3f7d7710067f83e32e23a33b5e3ba5f57e21b405079 trong git), nên rule giữ nguyên.
 # Scan errors are always "error" and never "benign".
 decision_rule = "risk_label>=suspicious"
 decision_rule_split = "val"

@@ -1,4 +1,4 @@
-status = "draft"
+status = "selected"  # chốt 26/12/2026; run test llm-test-20261226 bắt đầu trước PR này trên commit 2bf3bf5, cấu hình không đổi (chỉ đổi status và ghi chú)
 method = "llm"
 provider = "gemini"
 model = "gemini-3.5-flash-lite"  # model đã chạy pilot llm-pilot-20261217b (#41)
