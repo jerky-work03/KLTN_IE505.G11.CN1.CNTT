@@ -6,7 +6,10 @@ dang ky truoc trong kltn.robustness.obfuscation, roi ghi lai thanh archive moi.
 build: tao cac cap mau va cac dau vao cho tung phuong phap chay lai tren VM.
 
     PYTHONPATH=src python scripts/run_robustness.py build \
-      --jobs ~/kltn-runs/<run>/jobs_malicious.json --out-dir ~/kltn-runs/robustness-<ngay>
+      --jobs ~/kltn-runs/<run>/jobs.json --part val --out-dir ~/kltn-runs/robustness-<ngay>
+
+  Chi lay goi doc thuoc --part cua file split (nhan lay tu split, khong lay tu jobs). Tap train
+  khong dung duoc; tap test can them --final.
 
   Dau ra trong --out-dir (nam ngoai Git):
     archives/<transform>/*.tar.gz   archive da bien doi (de GuardDog/pipeline quet lai)
@@ -22,7 +25,7 @@ build: tao cac cap mau va cac dau vao cho tung phuong phap chay lai tren VM.
 
 evaluate: ghep du doan goc va du doan sau bien doi thanh bang ty le ne phat hien.
 
-    PYTHONPATH=src python scripts/run_robustness.py evaluate --split data/manifests/split_v1.csv \
+    PYTHONPATH=src python scripts/run_robustness.py evaluate --pairs ~/kltn-runs/robustness-<ngay>/pairs.jsonl \
       --original guarddog=~/r/gd_before.jsonl ml=~/r/ml_before.jsonl \
       --transformed guarddog:string_split=~/r/gd_split.jsonl ml:string_split=~/r/ml_split.jsonl \
       --out-dir ~/kltn-runs/robustness-<ngay>
@@ -30,6 +33,8 @@ evaluate: ghep du doan goc va du doan sau bien doi thanh bang ty le ne phat hien
 Quy tac do (Ke_hoach_KLTN.md 3.5): tap chi co mau doc, nen bao recall truoc/sau va ty le ne.
 Goc cua moi phuong phap la cac goi chinh phuong phap do bat dung truoc khi bien doi; mau doc
 quet loi hay khong co du doan tinh la BO SOT, khong bao gio la lanh tinh.
+Mau so luon la cac goi trong pairs.jsonl cua dung phep bien doi do. Phep identity chi dong goi
+lai, nen ty le ne cua no la anh huong cua viec dong goi, khong phai cua obfuscation.
 """
 
 from __future__ import annotations
@@ -50,7 +55,7 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "src"))
 
 from kltn.data.archive import ArchiveContent, read_archive
-from kltn.evaluation.compare import match_key
+from kltn.evaluation.compare import load_guarddog, load_truth, match_key
 from kltn.features.extractor import extract_features
 from kltn.features.schema import FEATURE_GROUPS
 from kltn.robustness.obfuscation import (
@@ -62,6 +67,7 @@ from kltn.robustness.obfuscation import (
 )
 
 # Tin hieu tinh dung lam proxy cho ML: cac nhom dac trung ve hanh vi nguy hiem va lam roi.
+GUARDDOG_MIN_RISK = "suspicious"  # rule da chon tren validation (configs/experiments/guarddog.toml)
 SIGNAL_GROUPS = ("install", "behavior", "obfuscation")
 SIGNAL_FEATURES = [name for group in SIGNAL_GROUPS for name in FEATURE_GROUPS[group]]
 
@@ -91,6 +97,10 @@ def _top_prefix(ecosystem: str, package: str, version: str) -> str:
         return "package"
     safe = package.replace("/", "-").lstrip("@") or "package"
     return f"{safe}-{version}" if version else safe
+
+
+def _file_name(sample_id: str) -> str:
+    return match_key(sample_id).replace("/", "_").replace(":", "_")
 
 
 def write_targz(files: Iterable, prefix: str, out_path: Path) -> str:
@@ -125,9 +135,18 @@ def build_command(args: argparse.Namespace) -> int:
     if unknown:
         print(f"Phep bien doi khong co trong danh sach da dang ky: {unknown}", file=sys.stderr)
         return 2
+    if args.part == "test" and not args.final:
+        print("Tap test bi khoa: them --final khi moi lua chon da chot.", file=sys.stderr)
+        return 2
+    split_path = args.split.expanduser()
+    malicious = {key for key, row in load_truth(split_path, args.part).items()
+                 if row["label"] == "malicious"}
     jobs_path = args.jobs.expanduser()
     jobs = json.loads(jobs_path.read_text(encoding="utf-8"))
-    jobs = [j for j in jobs if j.get("label", "malicious") == "malicious"]
+    jobs = [j for j in jobs if match_key(j["sample_id"]) in malicious]
+    if not jobs:
+        print(f"Khong co goi doc nao cua tap {args.part} trong {jobs_path.name}.", file=sys.stderr)
+        return 2
     jobs.sort(key=lambda j: hashlib.sha256(match_key(j["sample_id"]).encode()).hexdigest())
     if args.limit is not None:
         jobs = jobs[: args.limit]
@@ -160,7 +179,7 @@ def build_command(args: argparse.Namespace) -> int:
         for transform in transforms:
             obf = transform_archive(content, ecosystem, transform)
             new_content = _content_of(obf, content.source, content.formats)
-            arc_path = out / "archives" / transform / f"{match_key(sample_id).replace('/', '_')}.tar.gz"
+            arc_path = out / "archives" / transform / f"{_file_name(sample_id)}.tar.gz"
             new_sha = write_targz(obf.files, prefix, arc_path)
             transformed_jobs[transform].append({
                 "index": len(transformed_jobs[transform]) + 1,
@@ -171,8 +190,9 @@ def build_command(args: argparse.Namespace) -> int:
             })
             new_signals = _signal_counts(new_content, ecosystem)
             pairs.append({
-                "sample_id": sample_id, "ecosystem": ecosystem, "transform": transform,
-                "sha256_before": digest, "sha256_after": new_sha,
+                "sample_id": sample_id, "ecosystem": ecosystem, "split": args.part,
+                "transform": transform, "sha256_before": digest,
+                "sha256_after": new_sha,
                 "changes": obf.change_count, "changed_files": obf.changed_files,
                 "files": [{"path": r.path, "changes": len(r.changes),
                            "syntax_checked": r.syntax_checked, "syntax_ok": r.syntax_ok,
@@ -192,6 +212,8 @@ def build_command(args: argparse.Namespace) -> int:
     config = {
         "run_id": out.name, "project_commit": args.commit or _commit(),
         "obfuscation_version": OBFUSCATION_VERSION, "transforms": transforms,
+        "part": args.part, "final": args.final, "split_file": split_path.name,
+        "split_sha256": sha256_file(split_path), "limit": args.limit,
         "operator": args.operator, "base_samples": len(jobs) - len(skipped),
         "skipped": skipped, "jobs_sha256": sha256_file(jobs_path),
         "created": datetime.now(UTC).isoformat(timespec="seconds"),
@@ -233,14 +255,37 @@ def _signal_evasion_table(rows: list[dict]) -> str:
     return "\n".join(out)
 
 
-def _load_predictions(path: Path, truth: Mapping[str, dict]) -> dict[str, bool]:
-    """match_key -> True khi du doan la malicious; mau doc thieu du doan coi nhu khong bat."""
-    flags: dict[str, bool] = {}
-    for record in read_jsonl(path.expanduser()):
-        key = match_key(record["sample_id"])
-        if key in truth:
-            flags[key] = record.get("status") == "malicious" or record.get("label") == "malicious"
+def _load_predictions(path: Path, truth: Mapping[str, dict]) -> dict[str, bool | None]:
+    """match_key -> True/False; None khi phuong phap khong ket luan (tinh la bo sot).
+
+    Ket qua GuardDog (thu muc run, hoac dong co ``risk_label``) dung rule da chon, vi ``status``
+    cua no khong phai la ket luan. File thieu hoac khong co ket luan nao la loi, khong phai ne.
+    """
+    path = path.expanduser()
+    if not path.exists():
+        raise ValueError(f"khong thay file du doan {path}")
+    if path.is_dir() or any("risk_label" in r for r in read_jsonl(path)):
+        return load_guarddog(path, dict(truth), GUARDDOG_MIN_RISK)
+    flags = {match_key(r["sample_id"]): {"malicious": True, "benign": False}.get(r.get("status"))
+             for r in read_jsonl(path)}
+    if all(flag is None for flag in flags.values()):
+        raise ValueError(f"{path.name} khong co ket luan malicious/benign nao "
+                         "(file diem ML can ap nguong truoc)")
     return flags
+
+
+def _load_pairs(path: Path, truth: Mapping[str, dict]) -> dict[str, dict[str, bool]]:
+    """transform -> match_key -> phep bien doi co sua goi nay khong."""
+    out: dict[str, dict[str, bool]] = {}
+    for row in read_jsonl(path.expanduser()):
+        key = match_key(row["sample_id"])
+        info = truth.get(key)
+        if info is None or info["label"] != "malicious" or info["split"] == "train":
+            raise ValueError(f"{row['sample_id']} khong phai goi doc cua val/test trong split")
+        out.setdefault(row["transform"], {})[key] = row["changes"] > 0
+    if not out:
+        raise ValueError(f"{path} khong co cap nao")
+    return out
 
 
 def _parse_assignments(items: Sequence[str], two_level: bool) -> dict:
@@ -260,32 +305,33 @@ def _parse_assignments(items: Sequence[str], two_level: bool) -> dict:
 
 
 def evaluate_command(args: argparse.Namespace) -> int:
-    truth: dict[str, dict] = {}
-    with args.split.expanduser().open(encoding="utf-8", newline="") as source:
-        for r in csv.DictReader(source):
-            if r["label"] == "malicious":
-                truth[match_key(r["sample_id"])] = r
     try:
+        truth = load_truth(args.split.expanduser(), "all")
+        pairs = _load_pairs(args.pairs, truth)
         before = _parse_assignments(args.original, two_level=False)
         after = _parse_assignments(args.transformed, two_level=True)
-    except ValueError as exc:
-        print(f"Tham so sai: {exc}", file=sys.stderr)
+        for method, transform in after:
+            if method not in before:
+                raise ValueError(f"thieu du doan goc cho phuong phap {method!r}")
+            if transform not in pairs:
+                raise ValueError(f"pairs.jsonl khong co phep bien doi {transform!r}")
+        before_flags = {method: _load_predictions(path, truth) for method, path in before.items()}
+        after_flags = {name: _load_predictions(path, truth) for name, path in after.items()}
+    except (ValueError, FileNotFoundError) as exc:
+        print(f"Dau vao sai: {exc}", file=sys.stderr)
         return 2
 
-    before_flags = {method: _load_predictions(path, truth) for method, path in before.items()}
     pairings: list[Pairing] = []
-    for (method, transform), path in sorted(after.items()):
-        if method not in before_flags:
-            print(f"Thieu du doan goc cho phuong phap {method!r}.", file=sys.stderr)
-            return 2
-        after_flags = _load_predictions(path, truth)
-        base = before_flags[method]
-        keys = set(base) | set(after_flags)
-        for key in sorted(keys):
-            sample_id = (truth[key]["sample_id"] if key in truth else key)
-            pairings.append(Pairing(
-                sample_id=sample_id, method=method, transform=transform,
-                detected_before=base.get(key, False), detected_after=after_flags.get(key, False)))
+    for (method, transform), flags in sorted(after_flags.items()):
+        base, packages = before_flags[method], pairs[transform]
+        missing = [sum(f.get(key) is None for key in packages) for f in (base, flags)]
+        if any(missing):
+            print(f"{method}/{transform}: {missing[0]} goi khong co ket luan truoc, {missing[1]} "
+                  f"sau (tren {len(packages)}); tinh la bo sot.", file=sys.stderr)
+        pairings += [Pairing(
+            sample_id=truth[key]["sample_id"], method=method, transform=transform,
+            detected_before=base.get(key) is True, detected_after=flags.get(key) is True,
+            changed=changed) for key, changed in sorted(packages.items())]
 
     summary = evasion_summary(pairings)
     out = args.out_dir.expanduser()
@@ -301,13 +347,15 @@ def format_evasion_table(rows: Sequence[Mapping]) -> str:
         return "-" if value is None else f"{value:.4f}"
 
     header = ("| Phuong phap | Transform | Mau | Bat truoc | Bat sau | Ne | Ty le ne "
-              "| Recall truoc | Recall sau |")
-    out = [header, "|---|---|---|---|---|---|---|---|---|"]
+              "| Recall truoc | Recall sau | Goi co sua | Ne tren goi co sua |")
+    out = [header, "|---|---|---|---|---|---|---|---|---|---|---|"]
     for r in rows:
         out.append(
             f"| {r['method']} | {r['transform']} | {r['samples']} | {r['detected_before']} | "
             f"{r['detected_after']} | {r['evaded']} | {show(r['evasion_rate'])} | "
-            f"{show(r['recall_before'])} | {show(r['recall_after'])} |")
+            f"{show(r['recall_before'])} | {show(r['recall_after'])} | {r['changed_samples']} | "
+            f"{r['changed_evaded']}/{r['changed_detected_before']} "
+            f"({show(r['changed_evasion_rate'])}) |")
     return "\n".join(out)
 
 
@@ -317,6 +365,9 @@ def main(argv: list[str] | None = None) -> int:
 
     build = commands.add_parser("build", help="tao cap mau goc/obfuscation")
     build.add_argument("--jobs", type=Path, required=True)
+    build.add_argument("--split", type=Path, default=ROOT / "data/manifests/split_v1.csv")
+    build.add_argument("--part", choices=("val", "test"), required=True, help="khong dung train")
+    build.add_argument("--final", action="store_true", help="mo khoa tap test")
     build.add_argument("--transforms", nargs="*", help="mac dinh: tat ca phep da dang ky")
     build.add_argument("--out-dir", type=Path, required=True)
     build.add_argument("--limit", type=int, help="chi lay N mau, chon theo hash cua sample_id")
@@ -326,6 +377,7 @@ def main(argv: list[str] | None = None) -> int:
 
     ev = commands.add_parser("evaluate", help="ghep du doan truoc/sau thanh bang ty le ne")
     ev.add_argument("--split", type=Path, default=ROOT / "data/manifests/split_v1.csv")
+    ev.add_argument("--pairs", type=Path, required=True, help="pairs.jsonl cua lenh build")
     ev.add_argument("--original", nargs="+", required=True, metavar="method=path")
     ev.add_argument("--transformed", nargs="+", required=True, metavar="method:transform=path")
     ev.add_argument("--out-dir", type=Path, required=True)

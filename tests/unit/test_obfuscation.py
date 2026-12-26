@@ -171,3 +171,102 @@ def test_evasion_rate_is_none_without_a_detected_base():
     pairings = [o.Pairing("npm:a@1", "gd", "string_escape", False, False)]
     (row,) = o.evasion_summary(pairings)
     assert row["evasion_rate"] is None and row["recall_before"] == 0.0
+
+
+# --- cho nao ngu phap can literal thi string_split phai bo qua ---
+
+@pytest.mark.parametrize("text", [
+    'import cp from "child_process";\n',
+    'import "child_process";\n',
+    'export * from "child_process";\n',
+    'import cp from /* ghi chu */ "child_process";\n',
+    'const m = {"https://pastebin.com": 1};\n',
+    'const m = {"https://pastebin.com"() {}};\n',
+    'class A { "https://pastebin.com" = 1 }\n',
+    'const s = tag`https://pastebin.com`;\n',
+    'foo\n"https://pastebin.com".trim()\n',
+])
+def test_split_skips_javascript_places_that_need_a_literal(text):
+    new_text, changes = o.transform_string_split(text, "js", 8)
+    assert changes == [] and new_text == text
+
+
+@pytest.mark.parametrize("text", [
+    'const cp = require("child_process");\n',
+    'const cp = await import("child_process");\n',
+    'function f() { return "https://pastebin.com" }\n',
+    'const m = {url: "https://pastebin.com"};\n',
+    'if (u == "https://pastebin.com") f();\n',
+])
+def test_split_still_rewrites_javascript_values(text):
+    _, changes = o.transform_string_split(text, "js", 8)
+    assert len(changes) == 1
+
+
+def test_escape_is_allowed_in_an_import_but_not_in_a_tagged_template():
+    _, changes = o.transform_string_escape('import cp from "child_process";\n', "js", 8)
+    assert len(changes) == 1
+    _, changes = o.transform_string_escape("String.raw`https://pastebin.com`;\n", "js", 8)
+    assert changes == []
+
+
+@pytest.mark.parametrize("text", [
+    'u = ("abc" "https://pastebin.com")\n',
+    'u = ("https://pastebin.com" "abc")\n',
+    'u = ("https://pastebin.com"  # ghi chu\n     f"{x}")\n',
+    'u = "abc" \\\n    "https://pastebin.com"\n',
+])
+def test_split_skips_implicitly_joined_python_strings(text):
+    # "a" ("b") van qua ast.parse nhung la loi goi ham tren chuoi khi chay.
+    new_text, changes = o.transform_string_split(text, "py", 8)
+    assert changes == [] and new_text == text
+    escaped, changes = o.transform_string_escape(text, "py", 8)
+    assert len(changes) == 1 and ast.dump(ast.parse(escaped)) == ast.dump(ast.parse(text))
+
+
+def test_split_of_a_template_picks_a_quote_the_body_does_not_contain():
+    new_text, _ = o.transform_string_split('x = `curl "a"`;\n', "js", 8)
+    assert new_text == "x = ('cur' + 'l \"' + 'a\"');\n"
+    _, changes = o.transform_string_split("x = `curl \"a\" 'b'`;\n", "js", 8)
+    assert changes == []
+
+
+def test_escape_handles_characters_outside_the_bmp():
+    text = 'x = "https://\U0001f600"\n'
+    python, _ = o.transform_string_escape(text, "py", 8)
+    assert ast.dump(ast.parse(python)) == ast.dump(ast.parse(text))
+    javascript, _ = o.transform_string_escape(text, "js", 8)
+    assert javascript.endswith('\\ud83d\\ude00"\n')
+
+
+@pytest.mark.parametrize("prefix", [
+    "const r = /[\"'`/]/g;\n",
+    "const t = `dong 1 \"\n dong 2 ${a ? `'` : b} het`;\n",
+    "const d = a / b; const e = c / 2;\n",
+    "#!/usr/bin/env node it's\n",
+])
+def test_regexes_and_templates_do_not_desync_the_javascript_scanner(prefix):
+    text = prefix + 'const u = "https://pastebin.com";\ncp.exec(u);\n'
+    new_text, changes = o.transform_string_escape(text, "js", 8)
+    assert len(changes) == 1 and changes[0].before == '"https://pastebin.com"'
+    assert new_text.startswith(prefix)
+    new_text, changes = o.transform_call_indirection(text, "js", 8)
+    assert len(changes) == 1 and new_text.endswith('cp["exec"](u);\n')
+
+
+def test_identity_is_registered_and_keeps_every_byte():
+    assert o.PRE_REGISTERED[0] == "identity"
+    files = [ArchiveFile("index.js", 27, b'require("child_process");\r\n')]
+    obf = o.transform_archive(ArchiveContent(source="pkg.tgz", files=files), "npm", "identity")
+    assert obf.files == files and obf.change_count == 0
+
+
+def test_evasion_summary_reports_changed_packages_apart():
+    def pair(name, after, changed):
+        return o.Pairing(f"npm:{name}@1", "ml", "string_split", True, after, changed)
+
+    (row,) = o.evasion_summary([pair("a", False, True), pair("b", True, True),
+                                pair("c", True, False), pair("d", True, False)])
+    assert row["evasion_rate"] == 0.25
+    assert row["changed_samples"] == 2 and row["changed_evaded"] == 1
+    assert row["changed_evasion_rate"] == 0.5

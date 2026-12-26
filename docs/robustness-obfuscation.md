@@ -14,6 +14,8 @@ Ba phép biến đổi, dùng cho cả JavaScript (npm) và Python (PyPI). Mỗi
 trí bị đánh dấu và giữ nguyên phần còn lại từng byte, nên danh sách thay đổi rỗng nghĩa là file
 không bị động tới. Giới hạn mặc định: tối đa 8 vị trí mỗi file và 50 file mỗi gói.
 
+Ngoài ra có phép đối chứng `identity`: không sửa file nào, chỉ đóng gói lại archive.
+
 | Phép biến đổi | Căn cứ bảo toàn hành vi | Tín hiệu bị tấn công |
 |---|---|---|
 | `string_split` | Nối các literal liền nhau có cùng giá trị chuỗi (`"ab" + "c"`). | Host/đường dẫn/từ khóa nằm trong literal không còn là một chuỗi con. |
@@ -24,8 +26,31 @@ Giữ `string_split` và `string_escape` tách riêng là có chủ đích: mộ
 escape sẽ chịu được phép thứ hai nhưng không chịu được phép thứ nhất, và bảng kết quả đo đúng
 sự khác biệt đó.
 
+`identity` tách ảnh hưởng của việc đóng gói lại, vì wheel và zip đều thành `.tar.gz` và file
+quá lớn không được chép lại. Tỷ lệ né của phép này không phải do obfuscation; khi báo cáo, đặt
+các phép khác bên cạnh nó.
+
 `call_indirection` chỉ viết lại khi tên thuộc tính nằm trong danh sách nguy hiểm đã khóa và đối
 tượng là một định danh đơn, giữ thay đổi mang tính cục bộ.
+
+Những chuỗi bị bỏ qua để không đổi hành vi (khi không chắc thì bỏ qua):
+
+- Python: chuỗi có tiền tố (`f`, `r`, `b`, `u`), chuỗi ba dấu nháy, chuỗi có `\`. Riêng
+  `string_split` bỏ qua các chuỗi viết liền nhau (`"a" "b"`), vì `"a" ("b")` là lời gọi hàm.
+- JavaScript: template có `${...}`, template có tag, chuỗi có `\`. Riêng `string_split` bỏ qua
+  tên module trong `import`/`export … from`, tên thuộc tính (`{"a": 1}`) và chuỗi mở đầu một
+  câu lệnh không có dấu `;` phía trước. File `.jsx` không được biến đổi.
+
+## Tập dữ liệu
+
+Chỉ dùng gói độc của `split_v1`, nhãn lấy từ file split. `build` bắt buộc có `--part`:
+
+- `val`: dùng khi phát triển và chạy thử.
+- `test`: chỉ chạy một lần khi mọi lựa chọn đã chốt, phải có thêm `--final`.
+- Không dùng `train`: ML đã học các gói này nên kết quả trước biến đổi sẽ lạc quan.
+
+`build_config.json` ghi `part`, `final` và SHA-256 của file split; `evaluate` từ chối cặp thuộc
+train. Kết quả báo cáo phải nêu rõ chạy trên tập nào.
 
 ## Kiểm tra cú pháp
 
@@ -42,7 +67,7 @@ tượng là một định danh đơn, giữ thay đổi mang tính cục bộ.
 
    ```
    PYTHONPATH=src python scripts/run_robustness.py build \
-     --jobs ~/kltn-runs/<run>/jobs_malicious.json --out-dir ~/kltn-runs/robustness-<ngày>
+     --jobs ~/kltn-runs/<run>/jobs.json --part val --out-dir ~/kltn-runs/robustness-<ngày>
    ```
 
    Đầu ra (ngoài Git): `archives/<transform>/*.tar.gz`, `jobs_<transform>.json`, `pairs.jsonl`,
@@ -58,11 +83,15 @@ tượng là một định danh đơn, giữ thay đổi mang tính cục bộ.
 3. Ghép dự đoán trước và sau thành bảng tỷ lệ né:
 
    ```
-   PYTHONPATH=src python scripts/run_robustness.py evaluate --split data/manifests/split_v1.csv \
+   PYTHONPATH=src python scripts/run_robustness.py evaluate --pairs ~/kltn-runs/robustness-<ngày>/pairs.jsonl \
      --original guarddog=gd_before.jsonl ml=ml_before.jsonl \
      --transformed guarddog:string_split=gd_split.jsonl ml:string_split=ml_split.jsonl \
      --out-dir ~/kltn-runs/robustness-<ngày>
    ```
+
+   `evaluate` dừng khi thiếu file dự đoán, thiếu cặp, hoặc file không có kết luận nào (ví dụ
+   file điểm ML chưa áp ngưỡng). GuardDog được tính theo rule đã chọn, `risk_label>=suspicious`;
+   có thể trỏ thẳng vào thư mục run.
 
 ## Chỉ số báo cáo
 
@@ -72,6 +101,10 @@ Precision/FPR (không có tập lành tính tương ứng). Với mỗi cặp (p
 - **Gốc** là các gói mà chính phương pháp đó bắt đúng *trước* khi biến đổi.
 - **Tỷ lệ né** = số gói trong gốc bị bỏ sót *sau* biến đổi / số gói trong gốc.
 - **Recall trước/sau** tính trên toàn bộ mẫu độc đã ghép cặp.
+- **Tỷ lệ né trên gói có sửa**: như trên nhưng chỉ tính gói có `changes > 0`. Gói không bị sửa
+  không thể bị né vì obfuscation và làm loãng tỷ lệ chung, nên báo cả hai số.
+
+Mẫu số luôn lấy từ `pairs.jsonl` của đúng phép biến đổi. Dự đoán của gói không có cặp bị bỏ qua.
 
 Mẫu độc bị quét lỗi hoặc không có dự đoán được tính là BỎ SÓT, không bao giờ là lành tính, đúng
 quy ước so sánh của dự án. Với hybrid, ghi rõ gói có đi qua tầng LLM hay không (lấy từ `route`
@@ -81,6 +114,8 @@ trong dự đoán hybrid).
 
 - Biến đổi ở mức mã nguồn; không mô phỏng trình đóng gói hay trình làm rối thực tế, nên là cận
   dưới của khả năng né.
-- `call_indirection` không được kiểm tra cú pháp trên JavaScript.
+- JavaScript không được kiểm tra cú pháp khi chạy. Bộ quét nhận biết chuỗi, template, regex và
+  comment nhưng không phải bộ phân tích đầy đủ, nên vẫn có thể bỏ sót vị trí.
+- Trong TypeScript, chuỗi dùng làm kiểu (`let x: "a"`) không được nhận biết riêng.
 - Bảng tín hiệu tĩnh là proxy cho ML, không phải quyết định của model; số liệu ML cuối lấy từ
   việc chấm điểm lại ở bước 2.

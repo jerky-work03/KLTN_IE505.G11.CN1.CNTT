@@ -15,6 +15,8 @@ plan (Ke_hoach_KLTN.md, section 3.5):
     * ``string_escape`` rewrites a flagged literal with ``\\xHH`` character escapes;
     * ``call_indirection`` dispatches a flagged API call indirectly (Python ``getattr``;
       JavaScript computed member access).
+- ``identity`` changes no file and only repacks the archive. It is the control: what a method
+  loses there comes from repacking (a wheel becomes a tar.gz), not from obfuscation.
   ``string_split`` and ``string_escape`` are kept distinct on purpose: a detector that
   normalises escape sequences survives the second but not the first, which the comparison
   measures.
@@ -33,14 +35,15 @@ from __future__ import annotations
 
 import ast
 import re
-from collections.abc import Callable, Iterable, Sequence
+from collections.abc import Callable, Iterator, Sequence
 from dataclasses import dataclass, field
 
 from kltn.data.archive import ArchiveContent, ArchiveFile
 
-OBFUSCATION_VERSION = "1"
+OBFUSCATION_VERSION = "2"
 
-_JS_EXT = (".js", ".mjs", ".cjs", ".jsx", ".ts")
+# No ".jsx": a JSX attribute value is not a JavaScript string, so rewriting it changes the value.
+_JS_EXT = (".js", ".mjs", ".cjs", ".ts")
 _PY_EXT = (".py", ".pyw")
 
 # Substrings that mark a string literal as worth hiding. They mirror the literal-based signals
@@ -124,9 +127,16 @@ def language_of(path: str) -> str | None:
 
 
 # --- string-literal scanning ------------------------------------------------------------------
-# A small scanner that yields only "simple" literals: no backslash, no newline, no template
-# interpolation. Splitting or escaping a simple literal cannot change its value, which is what
-# makes the two string transforms behaviour-preserving without a full parser.
+# A small tokenizer finds strings, comments and (JavaScript) regex literals and templates. The
+# string transforms only touch "simple" literals: no prefix, no backslash, no newline, no
+# interpolation. ``_can_split`` then drops the places where the grammar wants a literal, not an
+# expression. When in doubt a literal is skipped: fewer changes, never a broken package.
+
+_JS_BEFORE_VALUE = frozenset({
+    "return", "typeof", "case", "in", "of", "delete", "void", "throw", "new", "else", "do",
+    "instanceof", "yield", "await", "default",
+})
+
 
 @dataclass(frozen=True)
 class _Literal:
@@ -139,90 +149,191 @@ class _Literal:
 def _skip_string(text: str, start: int, quote: str, triple: bool) -> int:
     """Index just past a string that opens at ``start``, honouring escapes and triple quotes."""
     n = len(text)
-    if triple:
-        close = text.find(quote * 3, start + 3)
-        return n if close < 0 else close + 3
-    j = start + 1
+    j = start + (3 if triple else 1)
+    close = quote * 3 if triple else quote
     while j < n:
         if text[j] == "\\":
             j += 2
-            continue
-        if text[j] == quote:
-            return j + 1
-        if text[j] == "\n":  # unterminated single-line string
+        elif text.startswith(close, j):
+            return j + len(close)
+        elif text[j] == "\n" and not triple:  # unterminated single-line string
             return j
-        j += 1
+        else:
+            j += 1
     return n
 
 
-def _iter_literals(text: str, language: str) -> Iterable[_Literal]:
-    """Yield only *simple* literals: not prefixed (f/b/r/u), not triple-quoted, no backslash,
-    no newline, no template interpolation. Their value cannot change under split/escape, which
-    is what makes those two transforms behaviour-preserving without a full parser."""
-    quotes = "'\"`" if language == "js" else "'\""
-    line_comment = "//" if language == "js" else "#"
-    i, n = 0, len(text)
+def _skip_template(text: str, start: int) -> int:
+    """Index just past a JavaScript template literal, with nested ``${...}`` code."""
+    j, n = start + 1, len(text)
+    while j < n:
+        if text[j] == "\\":
+            j += 2
+        elif text[j] == "`":
+            return j + 1
+        elif text.startswith("${", j):
+            j += 2
+            depth = 1
+            for kind, a, b in _tokens(text, "js", j):
+                if kind == "code":
+                    depth += {"{": 1, "}": -1}.get(text[a], 0)
+                j = b
+                if depth == 0:
+                    break
+            else:
+                return n
+        else:
+            j += 1
+    return n
+
+
+def _skip_regex(text: str, start: int) -> int | None:
+    """Index just past a regex literal, or None when the slash does not open one."""
+    j, n, in_class = start + 1, len(text), False
+    while j < n and text[j] != "\n":
+        if text[j] == "\\":
+            j += 2
+            continue
+        if text[j] == "[":
+            in_class = True
+        elif text[j] == "]":
+            in_class = False
+        elif text[j] == "/" and not in_class:
+            j += 1
+            while j < n and text[j].isalpha():
+                j += 1
+            return j
+        j += 1
+    return None
+
+
+def _word_before(text: str, end: int) -> str:
+    """The identifier whose last character is at ``end``."""
+    start = end
+    while start >= 0 and (text[start].isalnum() or text[start] in "_$"):
+        start -= 1
+    return text[start + 1 : end + 1]
+
+
+def _regex_can_start(text: str, previous: int | None, after_literal: bool) -> bool:
+    """Whether a ``/`` opens a regex (an operand is expected) rather than dividing."""
+    if after_literal:
+        return False
+    if previous is None:
+        return True
+    if text[previous] in ")]" or text[max(previous - 1, 0) : previous + 1] in ("++", "--"):
+        return False
+    word = _word_before(text, previous)
+    return not word or word in _JS_BEFORE_VALUE
+
+
+def _tokens(text: str, language: str, start: int = 0) -> Iterator[tuple[str, int, int]]:
+    """Yield ``(kind, start, end)``; kind is string, template, regex, comment or code (1 char)."""
+    js = language == "js"
+    i, n = start, len(text)
+    previous: int | None = None  # last significant character
+    after_literal = False
     while i < n:
         ch = text[i]
-        if text.startswith(line_comment, i):
-            nl = text.find("\n", i)
-            i = n if nl < 0 else nl
-            continue
-        if language == "js" and text.startswith("/*", i):
+        kind, end = "code", i + 1
+        if (text.startswith("//" if js else "#", i)) or (js and i == 0 and text.startswith("#!")):
+            newline = text.find("\n", i)
+            kind, end = "comment", n if newline < 0 else newline
+        elif js and text.startswith("/*", i):
             close = text.find("*/", i + 2)
-            i = n if close < 0 else close + 2
-            continue
-        if ch in quotes:
-            prefixed = i > 0 and (text[i - 1].isalnum() or text[i - 1] in "_$")
-            triple = text[i:i + 3] in ('"""', "'''")
-            end = _skip_string(text, i, ch, triple)
-            if not prefixed and not triple and end > i + 1 and text[end - 1] == ch:
-                body = text[i + 1 : end - 1]
-                if body and "\\" not in body and "\n" not in body \
-                        and not (ch == "`" and "${" in body):
-                    yield _Literal(i, end, ch, body)
-            i = end
-            continue
-        i += 1
+            kind, end = "comment", n if close < 0 else close + 2
+        elif ch in "'\"":
+            triple = not js and text[i:i + 3] in ('"""', "'''")
+            kind, end = "string", _skip_string(text, i, ch, triple)
+        elif js and ch == "`":
+            kind, end = "template", _skip_template(text, i)
+        elif js and ch == "/" and _regex_can_start(text, previous, after_literal):
+            regex_end = _skip_regex(text, i)
+            if regex_end is not None:
+                kind, end = "regex", regex_end
+        yield kind, i, min(end, n)
+        if kind != "comment" and not ch.isspace():
+            previous, after_literal = min(end, n) - 1, kind != "code"
+        i = end
 
 
-def _mask_noncode(text: str, language: str) -> str:
-    """Return ``text`` with every string and comment blanked to spaces (newlines kept).
+_LITERAL_MARK = "\0"
+
+
+def _mask_noncode(text: str, language: str, literal_mark: str = " ") -> str:
+    """``text`` with strings, templates, regexes and comments blanked out (newlines kept).
 
     Indices and length are preserved, so a regex run on the mask matches only real code and its
-    spans map straight back onto the original text."""
-    quotes = "'\"`" if language == "js" else "'\""
-    line_comment = "//" if language == "js" else "#"
+    spans map straight back onto the original text. ``literal_mark`` replaces the characters of
+    a literal, so that callers can tell a neighbouring literal from a comment."""
     out = list(text)
-
-    def blank(a: int, b: int) -> None:
-        for k in range(a, min(b, len(out))):
-            if out[k] != "\n":
-                out[k] = " "
-
-    i, n = 0, len(text)
-    while i < n:
-        if text.startswith(line_comment, i):
-            nl = text.find("\n", i)
-            end = n if nl < 0 else nl
-            blank(i, end)
-            i = end
+    for kind, start, end in _tokens(text, language):
+        if kind == "code":
             continue
-        if language == "js" and text.startswith("/*", i):
-            close = text.find("*/", i + 2)
-            end = n if close < 0 else close + 2
-            blank(i, end)
-            i = end
-            continue
-        ch = text[i]
-        if ch in quotes:
-            triple = text[i:i + 3] in ('"""', "'''")
-            end = _skip_string(text, i, ch, triple)
-            blank(i, end)
-            i = end
-            continue
-        i += 1
+        mark = " " if kind == "comment" else literal_mark
+        for k in range(start, end):
+            if mark != " " or out[k] != "\n":
+                out[k] = mark
     return "".join(out)
+
+
+def _iter_literals(text: str, language: str) -> Iterator[_Literal]:
+    """Yield only *simple* literals: not prefixed (f/b/r/u), not triple-quoted, no backslash,
+    no newline, no template interpolation."""
+    for kind, start, end in _tokens(text, language):
+        if kind not in ("string", "template"):
+            continue
+        quote = text[start]
+        prefixed = start > 0 and (text[start - 1].isalnum() or text[start - 1] in "_$")
+        triple = language == "py" and text[start:start + 3] in ('"""', "'''")
+        if prefixed or triple or end <= start + 2 or text[end - 1] != quote:
+            continue
+        body = text[start + 1 : end - 1]
+        if "\\" not in body and "\n" not in body and not (kind == "template" and "${" in body):
+            yield _Literal(start, end, quote, body)
+
+
+def _neighbours(masked: str, lit: _Literal, language: str) -> tuple[int, int]:
+    """Indices of the significant characters around a literal (-1 and len when there is none)."""
+    before, after = lit.start - 1, lit.end
+    blank = " \t\r\n\f\v" + ("\\" if language == "py" else "")  # "\\" continues a Python line
+    while before >= 0 and masked[before] in blank:
+        before -= 1
+    while after < len(masked) and masked[after] in blank:
+        after += 1
+    return before, after
+
+
+def _is_operand_end(masked: str, index: int) -> bool:
+    """JavaScript: a value ends here, so ``(`` or a template right after would be a call."""
+    if index < 0:
+        return False
+    if masked[index] in ")]}" + _LITERAL_MARK:
+        return True
+    word = _word_before(masked, index)
+    return bool(word) and word not in _JS_BEFORE_VALUE
+
+
+def _can_escape(masked: str, lit: _Literal, language: str) -> bool:
+    """An escaped literal is still a literal; only a tagged template sees the raw text."""
+    before, _ = _neighbours(masked, lit, language)
+    return not (lit.quote == "`" and _is_operand_end(masked, before))
+
+
+def _can_split(masked: str, lit: _Literal, language: str) -> bool:
+    """Whether a parenthesised expression may replace the literal without changing meaning."""
+    before, after = _neighbours(masked, lit, language)
+    following = masked[after : after + 3]
+    if language == "py":
+        # "a" "b" is one string, but "a" ("b") is a call: it parses and fails when run.
+        joined = re.match(r"[rbfuRBFU]{0,2}" + _LITERAL_MARK, following)
+        return not joined and not (before >= 0 and masked[before] == _LITERAL_MARK)
+    if lit.quote == "`" and '"' in lit.body and "'" in lit.body:
+        return False
+    # Module specifiers (import/from) and property names must stay literals; ``x ? "a" : b`` is
+    # skipped too. After a value, "(" would turn a new statement into a call.
+    return not (_is_operand_end(masked, before) or following[:1] in (":", "(")
+                or (following[:1] == "=" and following[1:2] != "="))
 
 
 def _line_of(text: str, index: int) -> int:
@@ -243,30 +354,50 @@ def _snippet(value: str, width: int = 50) -> str:
 # Each transform returns (new_text, changes). They only ever rewrite targeted sites and leave
 # everything else byte-for-byte unchanged, so an empty change list means the file is untouched.
 
-def _split_literal(lit: _Literal) -> str:
-    q = lit.quote if lit.quote in "'\"" else '"'  # concatenate with a plain quote
-    pieces = [lit.body[k : k + _CHUNK] for k in range(0, len(lit.body), _CHUNK)] or [""]
+def transform_identity(text: str, language: str, max_sites: int) -> tuple[str, list[Change]]:
+    """Change nothing: the package is only repacked, which measures the effect of repacking."""
+    return text, []
+
+
+def _split_literal(lit: _Literal, language: str) -> str:
+    q = lit.quote
+    if q == "`":  # concatenate with a plain quote that the body does not contain
+        q = "'" if '"' in lit.body else '"'
+    pieces = [lit.body[k : k + _CHUNK] for k in range(0, len(lit.body), _CHUNK)]
     return "(" + " + ".join(f"{q}{p}{q}" for p in pieces) + ")"
 
 
-def _escape_literal(lit: _Literal) -> str:
+def _escape_literal(lit: _Literal, language: str) -> str:
     q = lit.quote if lit.quote in "'\"" else '"'
     out = []
     for ch in lit.body:
         code = ord(ch)
-        out.append(f"\\x{code:02x}" if code < 0x100 else f"\\u{code:04x}")
+        if code < 0x100:
+            out.append(f"\\x{code:02x}")
+        elif code < 0x10000:
+            out.append(f"\\u{code:04x}")
+        elif language == "py":
+            out.append(f"\\U{code:08x}")
+        else:  # JavaScript strings are UTF-16: write the surrogate pair
+            code -= 0x10000
+            out.append(f"\\u{0xD800 + (code >> 10):04x}\\u{0xDC00 + (code & 0x3FF):04x}")
     return q + "".join(out) + q
 
 
 def _rewrite_literals(text: str, language: str, transform: str,
-                      render: Callable[[_Literal], str], max_sites: int) -> tuple[str, list[Change]]:
+                      render: Callable[[_Literal, str], str],
+                      allowed: Callable[[str, _Literal, str], bool],
+                      max_sites: int) -> tuple[str, list[Change]]:
     literals = [lit for lit in _iter_literals(text, language) if _targeted(lit.body)]
-    literals = literals[:max_sites]
+    if not literals:
+        return text, []
+    masked = _mask_noncode(text, language, _LITERAL_MARK)
+    literals = [lit for lit in literals if allowed(masked, lit, language)][:max_sites]
     changes: list[Change] = []
     out, cursor = [], 0
     for lit in literals:
         out.append(text[cursor : lit.start])
-        replacement = render(lit)
+        replacement = render(lit, language)
         out.append(replacement)
         cursor = lit.end
         changes.append(Change(transform, "", _line_of(text, lit.start),
@@ -277,12 +408,14 @@ def _rewrite_literals(text: str, language: str, transform: str,
 
 def transform_string_split(text: str, language: str, max_sites: int) -> tuple[str, list[Change]]:
     """Break each flagged literal into a parenthesised concatenation of short pieces."""
-    return _rewrite_literals(text, language, "string_split", _split_literal, max_sites)
+    return _rewrite_literals(text, language, "string_split", _split_literal, _can_split,
+                             max_sites)
 
 
 def transform_string_escape(text: str, language: str, max_sites: int) -> tuple[str, list[Change]]:
     """Rewrite each flagged literal with ``\\xHH`` / ``\\uHHHH`` character escapes."""
-    return _rewrite_literals(text, language, "string_escape", _escape_literal, max_sites)
+    return _rewrite_literals(text, language, "string_escape", _escape_literal, _can_escape,
+                             max_sites)
 
 
 def transform_call_indirection(text: str, language: str,
@@ -314,6 +447,7 @@ def transform_call_indirection(text: str, language: str,
 
 
 TRANSFORM_FUNCS = {
+    "identity": transform_identity,
     "string_split": transform_string_split,
     "string_escape": transform_string_escape,
     "call_indirection": transform_call_indirection,
@@ -328,6 +462,10 @@ class TransformSpec:
 
 
 TRANSFORMS: dict[str, TransformSpec] = {
+    "identity": TransformSpec(
+        "identity", ("js", "py"),
+        "Control: every file keeps its bytes and only the archive is repacked, so any change in "
+        "a verdict comes from repacking, not from obfuscation."),
     "string_split": TransformSpec(
         "string_split", ("js", "py"),
         "Concatenation of adjacent string literals has the same value, so a flagged host, path "
@@ -341,7 +479,7 @@ TRANSFORMS: dict[str, TransformSpec] = {
         "getattr on the same object (Python) and computed member access (JavaScript) call the "
         "same function, so a flagged API call no longer appears as ``name.attr(``."),
 }
-PRE_REGISTERED: tuple[str, ...] = ("string_split", "string_escape", "call_indirection")
+PRE_REGISTERED: tuple[str, ...] = ("identity", "string_split", "string_escape", "call_indirection")
 
 
 def syntax_check(text: str, language: str) -> tuple[bool, bool]:
@@ -359,7 +497,11 @@ def transform_file(text: str, language: str, transform_id: str,
                    max_sites: int) -> tuple[str, FileResult]:
     """Apply one transform to one file, reverting it if a syntax check then fails."""
     result = FileResult(path="", language=language)
-    new_text, changes = TRANSFORM_FUNCS[transform_id](text, language, max_sites)
+    try:
+        new_text, changes = TRANSFORM_FUNCS[transform_id](text, language, max_sites)
+    except RecursionError:  # hostile nesting of templates: leave the file alone
+        result.reverted = True
+        return text, result
     if not changes:
         return text, result
     checked, ok = syntax_check(new_text, language)
@@ -416,6 +558,7 @@ class Pairing:
     transform: str
     detected_before: bool
     detected_after: bool
+    changed: bool = True  # whether the transform rewrote anything in this package
 
 
 def evasion_summary(pairings: Sequence[Pairing]) -> list[dict]:
@@ -424,7 +567,8 @@ def evasion_summary(pairings: Sequence[Pairing]) -> list[dict]:
     The base is the packages the method detected before the transform; the evasion rate is the
     share of that base it misses after. ``recall_before`` and ``recall_after`` are over every
     paired malicious package, so a method that detects nothing has an undefined (``None``) rate
-    rather than a misleading zero.
+    rather than a misleading zero. The ``changed_*`` columns repeat the count on the packages
+    the transform really rewrote: untouched packages cannot be evaded and dilute the rate.
     """
     groups: dict[tuple[str, str], list[Pairing]] = {}
     for p in pairings:
@@ -435,6 +579,9 @@ def evasion_summary(pairings: Sequence[Pairing]) -> list[dict]:
         before = [p for p in items if p.detected_before]
         evaded = [p for p in before if not p.detected_after]
         after = [p for p in items if p.detected_after]
+        changed = [p for p in items if p.changed]
+        changed_before = [p for p in changed if p.detected_before]
+        changed_evaded = [p for p in changed_before if not p.detected_after]
         rows.append({
             "method": method,
             "transform": transform,
@@ -445,5 +592,10 @@ def evasion_summary(pairings: Sequence[Pairing]) -> list[dict]:
             "evasion_rate": round(len(evaded) / len(before), 4) if before else None,
             "recall_before": round(len(before) / total, 4) if total else None,
             "recall_after": round(len(after) / total, 4) if total else None,
+            "changed_samples": len(changed),
+            "changed_detected_before": len(changed_before),
+            "changed_evaded": len(changed_evaded),
+            "changed_evasion_rate": (round(len(changed_evaded) / len(changed_before), 4)
+                                     if changed_before else None),
         })
     return rows
