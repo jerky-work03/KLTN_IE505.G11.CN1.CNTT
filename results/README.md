@@ -20,6 +20,7 @@ Thư mục này chỉ chứa bảng và hình đã tổng hợp, không chứa m
 | `tables/val200_category.csv` | Recall theo loại tấn công trên 200 gói | T53 | như trên | 6 |
 | `tables/llm_explain_summary.csv` | Chấm thủ công lời giải thích của LLM (30 gói, 41 bằng chứng): điểm của Hiếu, Nhu, kết quả thống nhất, độ đồng thuận và Cohen's kappa, chung và theo npm/PyPI | T57 | Tổng hợp từ phiếu chấm (ngoài Git) | 6 |
 | `tables/llm_explain_scores.csv` | Điểm từng bằng chứng của hai người và điểm thống nhất, không kèm mã | T57 | như trên | 6 |
+| `tables/val_robustness.csv` | Độ bền trước làm rối mã trên 607 gói độc validation: recall trước/sau và tỉ lệ né của GuardDog, ML (0,170) và bước sàng lọc (0,094) theo từng phép biến đổi, chung và theo npm/PyPI. Chưa có LLM và pipeline | T55 | `scripts/run_robustness.py evaluate`, chạy riêng cho cả tập, npm và PyPI | 6 |
 
 ## Hình
 
@@ -36,4 +37,4 @@ Dòng LLM và pipeline của bảng 4 phương án, so sánh ba kiểu prompt, c
 
 - [ ] `tables/test_methods.csv`, `test_routing.csv`, `test_category.csv`: chạy `scripts/group_tables.py --part test --final` một lần.
 - [ ] Chi phí và độ trễ LLM trên test (T47).
-- [ ] Kết quả robustness (T55 làm rối mã, T56 prompt injection).
+- [ ] Kết quả robustness: T55 còn LLM, pipeline và tập test (GuardDog, ML trên validation đã có); T56 prompt injection chưa có số liệu.

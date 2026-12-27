@@ -4,6 +4,7 @@ import hashlib
 import importlib.util
 import io
 import json
+import re
 import tarfile
 from pathlib import Path
 
@@ -78,6 +79,34 @@ def test_build_makes_pairs_jobs_and_signal_deltas(base):
     config = json.loads((out / "build_config.json").read_text())
     assert config["base_samples"] == 1 and config["transforms"] == ["string_split",
                                                                      "call_indirection"]
+
+
+def test_build_makes_a_run_dir_the_guarddog_driver_accepts(base):
+    # Loi cu: jobs thieu batch va source_label, khong co config.json, nen driver dung ngay goi dau.
+    tmp_path, _, _ = base
+    assert _build(tmp_path, "--transforms", "identity") == 0
+    run = tmp_path / "out/guarddog/out-identity"
+    (job,) = json.loads((run / "jobs.json").read_text())
+    assert job["batch"] == 1 and job["source_label"] == "malicious"
+
+    # Driver dung fcntl nen khong import duoc tren Windows; doc ma nguon de biet no can gi.
+    driver = (run / "bootstrap/batch_driver.py").read_text(encoding="utf-8")
+    assert f"\nBATCH_SIZE = {rr.GUARDDOG_BATCH}\n" in driver
+    copied = re.search(r"job\[key\] for key in \((.*?)\)", driver, re.DOTALL).group(1)
+    needed = set(re.findall(r"'(\w+)'", copied)) | set(re.findall(r"job\[['\"](\w+)['\"]\]", driver))
+    assert {"batch", "source_label"} <= needed <= set(job)
+
+    config = json.loads((run / "config.json").read_text())
+    for name, path in (("jobs", "jobs.json"), ("worker", "bootstrap/scan_worker.py"),
+                       ("driver", "bootstrap/batch_driver.py")):
+        assert config[f"{name}_sha256"] == rr.sha256_file(run / path)
+
+
+def test_build_does_not_overwrite_a_scanned_run(base):
+    tmp_path, _, _ = base
+    assert _build(tmp_path) == 0
+    (tmp_path / "out/guarddog/out-identity/batches").mkdir()
+    assert _build(tmp_path) == 2
 
 
 def test_build_skips_a_hash_mismatch(base):
