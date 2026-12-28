@@ -1,5 +1,6 @@
 """Kiem tra cach chon 120 goi kiem tra nhan (khong goi mang)."""
 
+import csv
 import importlib.util
 from collections import Counter
 from pathlib import Path
@@ -37,3 +38,15 @@ def test_bucket_limits_match_the_sampler():
 
 def test_every_benign_package_of_the_split_is_in_the_population():
     assert len(audit.benign_packages()) == 2999
+
+
+def test_recheck_list_only_holds_packages_of_the_audit_sample():
+    def read(name):
+        with (_ROOT / "data/manifests" / name).open(encoding="utf-8", newline="") as source:
+            return list(csv.DictReader(source))
+
+    sample = {r["number"]: r["sample_id"] for r in read("benign_audit_120.csv")}
+    recheck = read("benign_audit_recheck_39.csv")
+    assert [r["number"] for r in recheck] == [str(n) for n in range(1, 40)]
+    assert len({r["audit_number"] for r in recheck}) == 39
+    assert all(sample[r["audit_number"]] == r["sample_id"] for r in recheck)
