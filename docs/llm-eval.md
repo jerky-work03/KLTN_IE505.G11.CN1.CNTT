@@ -122,6 +122,8 @@ python scripts/run_llm.py run --samples data/manifests/llm_test_1230.csv \
 
 Free tier cho 500 request mỗi ngày, nên cần khoảng 3 ngày; chạy lại đúng lệnh trên để tiếp tục. Không tính chỉ số khi run chưa đủ 1.230 gói.
 
+Hai gói có prompt giống hệt chỉ gọi LLM một lần; gói thứ hai dùng lại câu trả lời và được ghi với `reused_from`. Trước ngày 28/12/2026 script không ghi gói thứ hai, nên `llm_results.jsonl` có thể thiếu gói dù `run` đã in `Xong.`, và `report` bỏ qua cả run. Để bù, chạy lại lệnh `run` với script mới và đúng `llm.toml` cũ (hash phải khớp `run_config.json`): gói thiếu lấy câu trả lời đã có, không gọi API. Gói lỗi, nếu có, vẫn được hỏi lại. Độ trễ, token và chi phí mỗi gói (T47) chỉ tính trên request thật.
+
 ## Cách chạy
 
 ```bash

@@ -170,3 +170,55 @@ def test_undecided_malicious_is_missed_and_undecided_benign_is_apart():
     right = {"npm:a@1": True, "npm:b@1": False}
     compared = llm.mcnemar(truth, llm.undecided_as_wrong(truth, flags), right)
     assert (compared["a_correct_b_wrong"], compared["b_correct_a_wrong"]) == (0, 2)
+
+
+def _add_twin(tmp_path, name="c"):
+    """A third package whose archive, and so whose prompt, equals that of npm:a@1."""
+    jobs = json.loads((tmp_path / "jobs.json").read_text(encoding="utf-8"))
+    jobs.append({**jobs[0], "sample_id": f"npm:{name}@1"})
+    (tmp_path / "jobs.json").write_text(json.dumps(jobs), encoding="utf-8")
+    with (tmp_path / "s.csv").open("a", encoding="utf-8") as stream:
+        stream.write(f"npm:{name}@1,npm,malicious,ca,val\n")
+
+
+def _report(tmp_path):
+    assert llm.main(["report", "--samples", str(tmp_path / "s.csv"),
+                     "--out-dir", str(tmp_path / "out")]) == 0
+    return json.loads((tmp_path / "out/report.json").read_text())
+
+
+def test_package_with_an_identical_prompt_is_recorded_and_reported(setup):
+    tmp_path, argv, calls = setup
+    _add_twin(tmp_path)
+    argv[6] = "zero_shot"
+    store = tmp_path / "out/llm_results.jsonl"
+    assert llm.main(argv) == 0 and len(calls) == 2  # one request for both twins
+    rows = llm.hybrid.read_jsonl(store)
+    assert {r["sample_id"] for r in rows} == {"npm:a@1", "npm:b@1", "npm:c@1"}
+    [reused] = [r for r in rows if r.get("reused_from")]
+    assert {reused["sample_id"], reused["reused_from"]} == {"npm:a@1", "npm:c@1"}
+    before = store.read_bytes()
+    assert llm.main(argv) == 0 and len(calls) == 2
+    assert store.read_bytes() == before  # a finished run adds nothing
+    report = _report(tmp_path)
+    assert report["metrics"]["zero_shot"]["all"]["tp"] == 2
+    details = report["details"]["zero_shot"]
+    assert (details["answered"], details["reused"]) == (3, 1)
+
+
+def test_rerun_fills_the_package_an_older_run_left_out(setup):
+    tmp_path, argv, calls = setup
+    _add_twin(tmp_path)
+    argv[6] = "zero_shot"
+    assert llm.main(argv) == 0
+    store = tmp_path / "out/llm_results.jsonl"
+    rows = llm.hybrid.read_jsonl(store)
+    # Before the fix the reused answer was dropped; an earlier quota error could stay last.
+    [lost] = [r for r in rows if r.get("reused_from")]
+    error = llm.hybrid.failure_record(lost["sample_id"], "zero_shot", None, "rate_limited")
+    for old in ([], [error]):
+        llm.hybrid.write_jsonl(store, [*old, *(r for r in rows if r is not lost)])
+        assert llm.main(argv) == 0 and len(calls) == 2  # no new request
+        assert llm.latest(llm.hybrid.read_jsonl(store))["zero_shot"][
+            llm.match_key(lost["sample_id"])]["answered"]
+        assert _report(tmp_path)["metrics"]["zero_shot"]["all"]["tp"] == 2

@@ -265,7 +265,8 @@ def make_asker(llm: dict, jobs: Mapping[str, dict], store: Path, log_path: Path,
                                            ensure_ascii=False).encode()).hexdigest()
         previous = answered.get((llm["model"], prompt.prompt_id, digest))
         if previous is not None:
-            return {**previous, "sample_id": sample_id, "cached": True}
+            source = previous.get("reused_from") or previous["sample_id"]
+            return {**previous, "sample_id": sample_id, "cached": True, "reused_from": source}
         wait = interval - (time.monotonic() - last_start)
         if wait > 0:
             time.sleep(wait)
