@@ -110,6 +110,13 @@ def scan_file(dependency: Mapping, file: PackageFile, score: Score, ask_llm: Ask
     if (not readable or content.truncated or unread) and status == PredictionStatus.BENIGN:
         status, reason = str(PredictionStatus.INCONCLUSIVE), "archive_not_fully_read"
     warnings = []
+    if file.source == "local" and file.verified_by is None:
+        # Nothing shows that this file is the named package, so it cannot clear that package.
+        unverified = ("local_archive_hash_mismatch" if file.hash_mismatch
+                      else "local_archive_not_verified")
+        warnings.append(unverified)
+        if status == PredictionStatus.BENIGN:
+            status, reason = str(PredictionStatus.INCONCLUSIVE), unverified
     if content.error or not content.files:
         warnings.append("archive_error" if content.error else "empty_archive")
     if content.truncated:
@@ -151,7 +158,8 @@ def scan(dependencies: Iterable[Mapping], score: Score, ask_llm: AskLLM, config:
         if key not in results:
             progress(f"[{number}/{len(dependencies)}] {key[0]}:{key[1]}@{key[2]}")
             try:
-                file = read_local(local[key]) if key in local else get_file(dependency)
+                file = (read_local(local[key], dependency.get("integrity")) if key in local
+                        else get_file(dependency))
             except FetchError as exc:
                 results[key] = {"status": str(PredictionStatus.ERROR), "reason": exc.reason,
                                 "stage": "download"}

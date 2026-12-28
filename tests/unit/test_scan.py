@@ -318,7 +318,49 @@ def test_scan_command_with_a_local_archive(model, tmp_path, capsys):
     assert printed == json.loads(output.read_text())
     row, = printed["dependencies"]
     assert (row["package"], row["artifact"]["source"]) == ("@s/a", "local")
-    assert code == {"benign": 0, "inconclusive": 2}[row["status"]]
+    assert (code, row["status"]) == (2, "inconclusive")  # no hash to check the file against
+
+
+@pytest.mark.parametrize(("integrity", "expected"), [
+    (sri(DATA), (0, "benign", None, "sha512", [])),
+    (sri(b"other"), (2, "inconclusive", "local_archive_hash_mismatch", None,
+                          ["local_archive_hash_mismatch"])),
+    (f"{sri(DATA, 'sha1')} {sri(b'other')}",
+     (2, "inconclusive", "local_archive_hash_mismatch", None, ["local_archive_hash_mismatch"])),
+    (None, (2, "inconclusive", "local_archive_not_verified", None,
+            ["local_archive_not_verified"])),
+])
+def test_local_archive_is_checked_against_the_lockfile_hash(tmp_path, integrity, expected):
+    path = tmp_path / "a.tgz"
+    path.write_bytes(DATA)
+    extra = {"integrity": integrity} if integrity else {}
+    report, code = run([dep(**extra)], score=0.0, local={("npm", "a", "1.0.0"): path})
+    row, = report["dependencies"]
+    assert (code, row["status"], row["reason"], row["artifact"]["verified_by"],
+            row["warnings"]) == expected
+    assert all(warning in format_text(report) for warning in row["warnings"])
+
+
+@pytest.mark.parametrize(("extra", "warning"), [
+    ({"integrity": sri(b"other")}, "local_archive_hash_mismatch"),
+    ({}, "local_archive_not_verified"),
+])
+def test_unverified_local_archive_can_still_be_malicious(tmp_path, extra, warning):
+    path = tmp_path / "a.tgz"
+    path.write_bytes(DATA)
+    report, code = run([dep(**extra)], ask=llm([MALICIOUS]),
+                       local={("npm", "a", "1.0.0"): path})
+    row, = report["dependencies"]
+    assert (code, row["status"]) == (1, "malicious")
+    assert row["warnings"] == [warning]
+
+
+def test_local_archive_with_an_unusable_lockfile_hash_is_an_error(tmp_path):
+    path = tmp_path / "a.tgz"
+    path.write_bytes(DATA)
+    report, code = run([dep(integrity="md5-xx")], score=0.0, local={("npm", "a", "1.0.0"): path})
+    row, = report["dependencies"]
+    assert (code, row["status"], row["reason"]) == (2, "error", "unsupported_integrity")
 
 
 def test_scan_command_reports_bad_input_with_exit_code_2(model, tmp_path, capsys, monkeypatch):

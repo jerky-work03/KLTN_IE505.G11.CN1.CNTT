@@ -46,8 +46,9 @@ class PackageFile:
     sha256: str
     source: str  # "registry" or "local"
     url: str | None = None
-    verified_by: str | None = None  # hash algorithm that matched; None for a local file
+    verified_by: str | None = None  # hash algorithm that matched; None if none did
     not_scanned: tuple[str, ...] = ()  # other published files of the same version
+    hash_mismatch: bool = False  # a local file that differs from the lockfile hash
 
 
 def _check_url(url: str) -> None:
@@ -156,14 +157,26 @@ def fetch_pypi(package: str, version: str, get: Get = http_get) -> PackageFile:
                        tuple(item["filename"] for item in others))
 
 
-def read_local(path: Path) -> PackageFile:
+def read_local(path: Path, integrity: str | None = None) -> PackageFile:
+    """A file the user supplies, compared with the lockfile hash when there is one.
+
+    A mismatch is recorded, not raised: a repackaged copy, such as a Datadog ZIP, never has the
+    hash of the published file. The caller must not call a file benign unless the hash matched.
+    """
+    expected = _expected(integrity)
+    if integrity and expected is None:
+        raise FetchError("unsupported_integrity")
     try:
         if path.stat().st_size > MAX_ARCHIVE_BYTES:
             raise FetchError("file_too_large")
         data = path.read_bytes()
     except OSError:
         raise FetchError("local_file_unreadable") from None
-    return PackageFile(path.name, data, hashlib.sha256(data).hexdigest(), "local")
+    matched = expected is not None and hmac.compare_digest(
+        hashlib.new(expected[0], data).digest(), expected[1])
+    return PackageFile(path.name, data, hashlib.sha256(data).hexdigest(), "local",
+                       verified_by=expected[0] if matched else None,
+                       hash_mismatch=expected is not None and not matched)
 
 
 def fetch(dependency: dict, get: Get = http_get) -> PackageFile:
