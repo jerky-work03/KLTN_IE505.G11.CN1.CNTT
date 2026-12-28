@@ -217,3 +217,18 @@ def test_evaluate_refuses_inputs_that_would_look_like_evasion(ten):
     rr._write_jsonl(tmp_path / "pairs.jsonl",
                     [{"sample_id": "npm:t@1", "transform": "string_split", "changes": 1}])
     assert _evaluate(tmp_path, "before.jsonl") == 2  # goi train
+
+
+@pytest.mark.parametrize(("name", "part", "per_group"), [
+    ("llm_robustness_test_200.csv", "test", 100), ("llm_robustness_val_20.csv", "val", 10)])
+def test_committed_llm_lists_match_the_rule(name, part, per_group):
+    """Goi doc cua tap test duoc chot truoc khi chay: chi theo hash, moi cum mot goi."""
+    spec = importlib.util.spec_from_file_location("run_llm", _ROOT / "scripts/run_llm.py")
+    run_llm = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(run_llm)
+    with (_ROOT / "data/manifests/split_v1.csv").open(encoding="utf-8", newline="") as source:
+        rows = list(run_llm.csv.DictReader(source))
+    listed = run_llm.read_samples(_ROOT / "data/manifests" / name)
+    assert listed == [r for r in run_llm.select_samples(rows, part, per_group)
+                      if r["label"] == "malicious"]
+    assert len(listed) == 2 * per_group

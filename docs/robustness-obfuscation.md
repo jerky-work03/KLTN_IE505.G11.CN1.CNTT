@@ -151,6 +151,26 @@ recall của hybrid, chưa phải kết quả hybrid.
 SHA-256 của file split trong `build_config.json` là `9e934b33…` (bản checkout CRLF); `94ba36ce…`
 trong `results/README.md` là cùng file ở dạng LF.
 
+## Thiết kế chạy trên tập test (chốt 28/12/2026, trước khi chạy)
+
+- **GuardDog và ML:** mọi gói độc của tập test (627 gói: 299 npm, 328 PyPI), chạy một lần.
+- **LLM và hybrid:** 200 gói (100 npm, 100 PyPI) trong
+  [`llm_robustness_test_200.csv`](../data/manifests/llm_robustness_test_200.csv), SHA-256 (bản LF)
+  `bcda6e95…`. Chọn theo hash bằng `select_samples` của `scripts/run_llm.py`, mỗi cụm gần trùng một
+  gói, không dựa vào kết quả của phương pháp nào. Thử trước trên 20 gói validation
+  ([`llm_robustness_val_20.csv`](../data/manifests/llm_robustness_val_20.csv)).
+- **Lý do 200 gói:** free tier có 500 request/ngày. Theo tỷ lệ gói bị sửa trên validation, 200 gói cần
+  tối đa khoảng 585 request; cả tập cần khoảng 1.850. Nếu không gói nào né trên 200 gói gốc, khoảng
+  tin cậy 95% (Wilson) của tỷ lệ né là 0–1,9%.
+- **Trước biến đổi:** kết quả LLM trên tập test của T46. Không gọi lại.
+- **`identity`:** luôn gọi LLM. So với T46, bản này đo cả ảnh hưởng của đóng gói lại lẫn việc LLM tự
+  đổi câu trả lời. Tỷ lệ né của phép khác không vượt mức này thì không kết luận là do làm rối.
+- **Ba phép còn lại:** chỉ gọi LLM khi prompt khác prompt đã hỏi; prompt giống hệt dùng lại câu trả lời.
+- **Hybrid:** tính từ điểm ML sau biến đổi (ngưỡng 0,094) và câu trả lời LLM, không gọi thêm.
+- **Lỗi:** câu trả lời vẫn lỗi sau hai lượt được tính là bỏ sót.
+- **Giới hạn biết trước:** trên validation `call_indirection` chỉ sửa khoảng 18% gói npm, tức khoảng
+  18 trong 100 gói, nên không kết luận riêng cho npm ở phép này.
+
 ## Giới hạn
 
 - Biến đổi ở mức mã nguồn; không mô phỏng trình đóng gói hay trình làm rối thực tế, nên là cận
