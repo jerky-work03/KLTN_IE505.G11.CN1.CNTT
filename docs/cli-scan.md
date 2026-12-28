@@ -27,7 +27,7 @@ kltn scan requirements.txt --format json --output bao-cao.json
 
 - Khi chưa cài gói, thay `kltn` bằng `python -m kltn` với `PYTHONPATH=src`.
 - `prompt` trong `configs/experiments/llm.toml` phải là `zero_shot` hoặc `static_evidence`. Nếu còn `UNSELECTED`, chỉ chạy được với `--no-llm`.
-- `--archive` dành cho gói không còn trên registry, ví dụ gói độc trong demo (T66). Chấp nhận cả ZIP có mật khẩu của Datadog. Chỉ dùng gói độc trong môi trường cô lập.
+- `--archive` dành cho gói không còn trên registry, ví dụ gói độc trong demo (T66). Chấp nhận cả ZIP có mật khẩu của Datadog. Chỉ dùng gói độc trong môi trường cô lập. Hash được đối chiếu như ở mục "Tải và kiểm tra file".
 - Với `--no-llm`, gói đạt ngưỡng ML nhận `inconclusive`, không bao giờ thành `benign`.
 
 ## Mã thoát
@@ -46,6 +46,10 @@ Tiến độ in ra stderr, báo cáo in ra stdout. Khi chạy trong CI nên coi 
 - npm: hash phải khớp với `integrity` trong lockfile; nếu lockfile không có thì dùng hash do registry công bố.
 - PyPI: ưu tiên sdist vì mô hình được huấn luyện chủ yếu trên sdist; không có sdist thì lấy một wheel. SHA-256 phải khớp với giá trị PyPI công bố.
 - Sai hash, không tìm thấy hoặc lỗi mạng: gói nhận `error` và có lý do.
+- `--archive`: file được so với `integrity` trong lockfile, không hỏi registry.
+  - Khớp: báo cáo JSON ghi thuật toán ở `verified_by`.
+  - Lệch: vẫn quét và có cảnh báo `local_archive_hash_mismatch`, nhưng không bao giờ kết luận `benign` (thành `inconclusive`). Không báo `error` vì bản đóng gói lại, như ZIP của Datadog, luôn khác hash của file gốc.
+  - Không có hash để so (`requirements.txt`, `--package`, hoặc lockfile thiếu `integrity`): kết luận giữ nguyên, có cảnh báo `local_archive_not_verified`.
 
 ## Quyết định
 
