@@ -168,7 +168,9 @@ def cost_and_time(records: Sequence[Mapping]) -> dict:
     """Per package, over the answers used (T47).
 
     Answers reused from a package with the same prompt made no request, so they are counted in
-    ``reused`` and left out of latency, tokens and cost.
+    ``reused`` and left out of latency, tokens and cost. ``cost_usd_mean`` is per real request;
+    ``cost_usd_per_package`` spreads the same total over every package, reused and unanswered
+    ones included, which is the figure for estimating the cost of a scan.
     """
     total = sum(r["answered"] for r in records)
     answered = [r for r in records if r["answered"] and not r.get("reused_from")]
@@ -181,6 +183,8 @@ def cost_and_time(records: Sequence[Mapping]) -> dict:
             "latency_ms_median": statistics.median(latency),
             "latency_ms_p95": latency[round(0.95 * (len(latency) - 1))],
             "cost_usd_mean": round(statistics.fmean(r["cost_usd"] for r in answered), 6),
+            "cost_usd_total": round(sum(r["cost_usd"] for r in answered), 6),
+            "cost_usd_per_package": round(sum(r["cost_usd"] for r in answered) / len(records), 6),
             "coverage_mean": round(statistics.fmean(r["coverage"] for r in answered), 3)}
 
 

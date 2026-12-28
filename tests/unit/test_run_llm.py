@@ -204,6 +204,9 @@ def test_package_with_an_identical_prompt_is_recorded_and_reported(setup):
     assert report["metrics"]["zero_shot"]["all"]["tp"] == 2
     details = report["details"]["zero_shot"]
     assert (details["answered"], details["reused"]) == (3, 1)
+    assert details["cost_usd_mean"] == pytest.approx(0.00055)  # two real requests
+    assert details["cost_usd_total"] == pytest.approx(0.0011)
+    assert details["cost_usd_per_package"] == pytest.approx(0.0011 / 3, abs=1e-6)
 
 
 def test_rerun_fills_the_package_an_older_run_left_out(setup):

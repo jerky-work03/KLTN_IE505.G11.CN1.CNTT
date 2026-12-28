@@ -122,7 +122,14 @@ python scripts/run_llm.py run --samples data/manifests/llm_test_1230.csv \
 
 Free tier cho 500 request mỗi ngày, nên cần khoảng 3 ngày; chạy lại đúng lệnh trên để tiếp tục. Không tính chỉ số khi run chưa đủ 1.230 gói.
 
-Hai gói có prompt giống hệt chỉ gọi LLM một lần; gói thứ hai dùng lại câu trả lời và được ghi với `reused_from`. Trước ngày 28/12/2026 script không ghi gói thứ hai, nên `llm_results.jsonl` có thể thiếu gói dù `run` đã in `Xong.`, và `report` bỏ qua cả run. Để bù, chạy lại lệnh `run` với script mới và đúng `llm.toml` cũ (hash phải khớp `run_config.json`): gói thiếu lấy câu trả lời đã có, không gọi API. Gói lỗi, nếu có, vẫn được hỏi lại. Độ trễ, token và chi phí mỗi gói (T47) chỉ tính trên request thật.
+Hai gói có prompt giống hệt chỉ gọi LLM một lần; gói thứ hai dùng lại câu trả lời và được ghi với `reused_from`. Trước ngày 28/12/2026 script không ghi gói thứ hai, nên `llm_results.jsonl` có thể thiếu gói dù `run` đã in `Xong.`, và `report` bỏ qua cả run. Để bù, chạy lại lệnh `run` với script mới và đúng `llm.toml` cũ (hash phải khớp `run_config.json`): gói thiếu lấy câu trả lời đã có, không gọi API. Gói lỗi, nếu có, vẫn được hỏi lại.
+
+Run `llm-test-20261226` in `Xong.` ngày 28/12/2026 với 1.229/1.230 gói được ghi: 1.224 gói có câu trả lời, 5 gói `no_content`, thiếu 1 gói dùng lại câu trả lời là `pypi:rich-figlet@0.0.1`. Commit dùng để bù gói này: chưa bù, ghi vào đây khi chạy.
+
+Report ghi hai số chi phí (T47), tính từ cùng một tổng `cost_usd_total`:
+
+- `cost_usd_mean`: chi phí trung bình một request thật. Độ trễ và token cũng chỉ tính trên request thật.
+- `cost_usd_per_package`: tổng chi phí chia cho mọi gói trong danh sách, gồm cả gói dùng lại câu trả lời và gói không có câu trả lời. Dùng số này để ước tính chi phí pipeline.
 
 ## Cách chạy
 
