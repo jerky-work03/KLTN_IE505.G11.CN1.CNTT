@@ -160,8 +160,10 @@ trong `results/README.md` là cùng file ở dạng LF.
   gói, không dựa vào kết quả của phương pháp nào. Thử trước trên 20 gói validation
   ([`llm_robustness_val_20.csv`](../data/manifests/llm_robustness_val_20.csv)).
 - **Lý do 200 gói:** free tier có 500 request/ngày. Theo tỷ lệ gói bị sửa trên validation, 200 gói cần
-  tối đa khoảng 585 request; cả tập cần khoảng 1.850. Nếu không gói nào né trên 200 gói gốc, khoảng
-  tin cậy 95% (Wilson) của tỷ lệ né là 0–1,9%.
+  tối đa khoảng 585 request; cả tập cần khoảng 1.850.
+- **Khoảng tin cậy 95% (Wilson) của tỷ lệ né:** n là số gói phương pháp đó bắt được trước khi biến đổi,
+  không phải 200. Nếu không gói nào né, cận trên là 1,9% khi bắt được cả 200 gói, 2,1% khi bắt được 180
+  gói và 2,3% khi bắt được 160 gói.
 - **Trước biến đổi:** kết quả LLM trên tập test của T46. Không gọi lại.
 - **`identity`:** luôn gọi LLM. So với T46, bản này đo cả ảnh hưởng của đóng gói lại lẫn việc LLM tự
   đổi câu trả lời. Tỷ lệ né của phép khác không vượt mức này thì không kết luận là do làm rối.
