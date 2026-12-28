@@ -71,13 +71,22 @@ train. Kết quả báo cáo phải nêu rõ chạy trên tập nào.
    ```
 
    Đầu ra (ngoài Git): `archives/<transform>/*.tar.gz`, `jobs_<transform>.json`, `pairs.jsonl`,
-   `static_signals.csv`, `build_config.json`. Lệnh in sẵn bảng proxy ML dựa trên chênh lệch tín
+   `static_signals.csv`, `build_config.json` và `guarddog/<tên run>-<transform>/` (thư mục run
+   GuardDog có sẵn jobs, config và bản driver). Lệnh in sẵn bảng proxy ML dựa trên chênh lệch tín
    hiệu tĩnh (không cần model).
 
 2. Chạy lại từng phương pháp trên archive đã biến đổi, dùng chính các runner sẵn có, mỗi
    transform một run riêng:
-   - GuardDog: trỏ `scripts/guarddog/batch_driver.py` vào `jobs_<transform>.json`.
-   - ML / hybrid / LLM: dùng `scripts/run_hybrid.py` với `--jobs jobs_<transform>.json`.
+   - GuardDog: chạy driver trong từng thư mục run do `build` tạo; chạy lại đúng lệnh để tiếp tục
+     khi bị ngắt. Có thể chạy hai transform cùng lúc.
+
+     ```
+     RUN=~/kltn-runs/robustness-<ngày>/guarddog/robustness-<ngày>-<transform>
+     KLTN_GD_RUN_DIR=$RUN python3 $RUN/bootstrap/batch_driver.py run
+     ```
+   - ML: trích đặc trưng từ archive đã biến đổi, chấm bằng Random Forest đã chọn
+     (`configs/experiments/random_forest.toml`, học trên train) rồi áp ngưỡng 0,170 hoặc 0,094.
+   - Hybrid / LLM: dùng `scripts/run_hybrid.py` với `--jobs jobs_<transform>.json`.
    - Chạy lại đúng phương pháp đó trên tập gốc để lấy "bắt trước".
 
 3. Ghép dự đoán trước và sau thành bảng tỷ lệ né:
@@ -109,6 +118,38 @@ Mẫu số luôn lấy từ `pairs.jsonl` của đúng phép biến đổi. Dự
 Mẫu độc bị quét lỗi hoặc không có dự đoán được tính là BỎ SÓT, không bao giờ là lành tính, đúng
 quy ước so sánh của dự án. Với hybrid, ghi rõ gói có đi qua tầng LLM hay không (lấy từ `route`
 trong dự đoán hybrid).
+
+## Kết quả trên validation (27/12/2026)
+
+GuardDog và ML trên đủ 607 gói độc validation (304 npm, 303 PyPI), run `robustness-val-20261227`,
+code `4924982`. Không gói nào bị bỏ, không có lỗi quét sau biến đổi. **Chưa chạy LLM, hybrid và
+tập test.** Bảng đầy đủ: [`results/tables/val_robustness.csv`](../results/tables/val_robustness.csv).
+
+| Phương pháp | Transform | Recall trước | Recall sau | Né / gốc | Tỷ lệ né | Né npm | Né PyPI | Né trên gói có sửa |
+|---|---|---|---|---|---|---|---|---|
+| GuardDog | `identity` | 0,8171 | 0,8188 | 0/496 | 0 | 0/210 | 0/286 | – |
+| GuardDog | `string_split` | 0,8171 | 0,7908 | 17/496 | 0,0343 | 8/210 | 9/286 | 17/378 (0,0450) |
+| GuardDog | `string_escape` | 0,8171 | 0,8254 | 8/496 | 0,0161 | 3/210 | 5/286 | 8/382 (0,0209) |
+| GuardDog | `call_indirection` | 0,8171 | 0,7677 | 31/496 | 0,0625 | 0/210 | 31/286 | 31/297 (0,1044) |
+| ML 0,170 | `identity` | 0,9572 | 0,9572 | 0/581 | 0 | 0/291 | 0/290 | – |
+| ML 0,170 | `string_split` | 0,9572 | 0,9506 | 5/581 | 0,0086 | 4/291 | 1/290 | 5/401 (0,0125) |
+| ML 0,170 | `string_escape` | 0,9572 | 0,9522 | 7/581 | 0,0120 | 6/291 | 1/290 | 7/407 (0,0172) |
+| ML 0,170 | `call_indirection` | 0,9572 | 0,9572 | 0/581 | 0 | 0/291 | 0/290 | 0/304 (0) |
+
+Bước sàng lọc của hybrid (ML ở ngưỡng 0,094) bị né nhiều nhất 4/595 gói (0,0067). Đây là cận trên
+recall của hybrid, chưa phải kết quả hybrid.
+
+- `identity` không làm gói nào né được, nên các số trên không do đóng gói lại. GuardDog bắt thêm 1
+  gói PyPI (`vermillion@0.4`): lần quét gốc lỗi vì có file vượt 32 MiB nên tính là bỏ sót, còn bản
+  đóng gói lại không có file đó. Gói này được tính là bắt thêm ở cả bốn phép.
+- `call_indirection` làm GuardDog giảm nhiều nhất, và cả 31 gói bị né đều là PyPI. Ở npm phép này
+  chỉ sửa 42 gói mà GuardDog đã bắt, nên chưa đủ để nói GuardDog bền hơn trên npm.
+- `string_escape` làm recall GuardDog tăng: 8 gói né nhưng 13 gói mới bị bắt, gồm
+  `vermillion@0.4` ở trên và 12 gói do phép biến đổi. Chưa kiểm tra rule nào gây ra.
+- Kết quả ở mức validation: rule GuardDog, mô hình và ngưỡng đều được chọn trên tập này.
+
+SHA-256 của file split trong `build_config.json` là `9e934b33…` (bản checkout CRLF); `94ba36ce…`
+trong `results/README.md` là cùng file ở dạng LF.
 
 ## Giới hạn
 

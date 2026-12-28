@@ -14,12 +14,14 @@ build: tao cac cap mau va cac dau vao cho tung phuong phap chay lai tren VM.
   Dau ra trong --out-dir (nam ngoai Git):
     archives/<transform>/*.tar.gz   archive da bien doi (de GuardDog/pipeline quet lai)
     jobs_<transform>.json           jobs cho archive da bien doi (dung schema voi guarddog/run_hybrid)
+    guarddog/<ten run>-<transform>/ thu muc run GuardDog (jobs, config, bootstrap), chay duoc ngay
     pairs.jsonl                     moi cap: sha256 goc/moi, so cho sua, ket qua kiem tra cu phap
     static_signals.csv              chenh lech tin hieu tinh goc/bien doi (proxy cho ML, khong can model)
     build_config.json               cau hinh va hash dau vao
 
   Chay lai cac phuong phap tren archive da bien doi (tren VM):
-    - GuardDog: tro batch_driver vao jobs_<transform>.json (mot run moi cho moi transform).
+    - GuardDog: KLTN_GD_RUN_DIR=<run> python3 <run>/bootstrap/batch_driver.py run, voi <run> la
+      tung thu muc trong guarddog/.
     - ML/Hybrid/LLM: dung run_hybrid voi --jobs jobs_<transform>.json va diem ML tuong ung.
   Nhan va sample_id khong vao prompt; archive bien doi chi dung de do do ben, khong phai du lieu that.
 
@@ -44,6 +46,7 @@ import csv
 import hashlib
 import io
 import json
+import shutil
 import subprocess
 import sys
 import tarfile
@@ -68,6 +71,7 @@ from kltn.robustness.obfuscation import (
 
 # Tin hieu tinh dung lam proxy cho ML: cac nhom dac trung ve hanh vi nguy hiem va lam roi.
 GUARDDOG_MIN_RISK = "suspicious"  # rule da chon tren validation (configs/experiments/guarddog.toml)
+GUARDDOG_BATCH = 500  # phai bang BATCH_SIZE cua scripts/guarddog/batch_driver.py
 SIGNAL_GROUPS = ("install", "behavior", "obfuscation")
 SIGNAL_FEATURES = [name for group in SIGNAL_GROUPS for name in FEATURE_GROUPS[group]]
 
@@ -120,6 +124,22 @@ def write_targz(files: Iterable, prefix: str, out_path: Path) -> str:
     return hashlib.sha256(data).hexdigest()
 
 
+def write_guarddog_run(out: Path, transform: str, jobs: list[dict], commit: str) -> None:
+    """Tao thu muc run ma batch_driver.py chay duoc ngay (driver chi tu tao cho run thu thap)."""
+    run = out / "guarddog" / f"{out.name}-{transform}"
+    (run / "bootstrap").mkdir(parents=True, exist_ok=True)
+    for name in ("batch_driver.py", "scan_worker.py"):
+        shutil.copyfile(ROOT / "scripts/guarddog" / name, run / "bootstrap" / name)
+    _write_json(run / "jobs.json", jobs)
+    _write_json(run / "config.json", {
+        "run_id": run.name, "mode": f"T55 {transform}", "project_commit": commit,
+        "batch_size": GUARDDOG_BATCH, "total_samples": len(jobs),
+        "jobs_sha256": sha256_file(run / "jobs.json"),
+        "worker_sha256": sha256_file(run / "bootstrap/scan_worker.py"),
+        "driver_sha256": sha256_file(run / "bootstrap/batch_driver.py"),
+    })
+
+
 def _content_of(obf, source: str, formats: list[str]) -> ArchiveContent:
     return ArchiveContent(source=source, files=obf.files, formats=list(formats))
 
@@ -151,7 +171,10 @@ def build_command(args: argparse.Namespace) -> int:
     if args.limit is not None:
         jobs = jobs[: args.limit]
 
-    out = args.out_dir.expanduser()
+    out = args.out_dir.expanduser().resolve()
+    if any(out.glob("guarddog/*/batches")):
+        print(f"{out} da co ket qua quet GuardDog; dung --out-dir moi.", file=sys.stderr)
+        return 2
     out.mkdir(parents=True, exist_ok=True)
     transformed_jobs: dict[str, list[dict]] = {t: [] for t in transforms}
     pairs: list[dict] = []
@@ -181,12 +204,13 @@ def build_command(args: argparse.Namespace) -> int:
             new_content = _content_of(obf, content.source, content.formats)
             arc_path = out / "archives" / transform / f"{_file_name(sample_id)}.tar.gz"
             new_sha = write_targz(obf.files, prefix, arc_path)
+            index = len(transformed_jobs[transform]) + 1
             transformed_jobs[transform].append({
-                "index": len(transformed_jobs[transform]) + 1,
+                "index": index, "batch": (index - 1) // GUARDDOG_BATCH + 1,
                 "sample_id": sample_id, "ecosystem": ecosystem,
                 "package": job.get("package", ""), "version": job.get("version", ""),
                 "archive_path": str(arc_path), "sha256": new_sha,
-                "group": f"obf_{transform}",
+                "group": f"obf_{transform}", "source_label": "malicious",
             })
             new_signals = _signal_counts(new_content, ecosystem)
             pairs.append({
@@ -204,13 +228,14 @@ def build_command(args: argparse.Namespace) -> int:
                 row[f"{name}_after"] = new_signals[name]
             signal_rows.append(row)
 
+    commit = args.commit or _commit()
     for transform, rows in transformed_jobs.items():
-        (out / f"jobs_{transform}.json").write_text(
-            json.dumps(rows, indent=2, ensure_ascii=True) + "\n", encoding="utf-8")
+        _write_json(out / f"jobs_{transform}.json", rows)
+        write_guarddog_run(out, transform, rows, commit)
     _write_jsonl(out / "pairs.jsonl", pairs)
     _write_signals_csv(out / "static_signals.csv", signal_rows)
     config = {
-        "run_id": out.name, "project_commit": args.commit or _commit(),
+        "run_id": out.name, "project_commit": commit,
         "obfuscation_version": OBFUSCATION_VERSION, "transforms": transforms,
         "part": args.part, "final": args.final, "split_file": split_path.name,
         "split_sha256": sha256_file(split_path), "limit": args.limit,
@@ -218,10 +243,14 @@ def build_command(args: argparse.Namespace) -> int:
         "skipped": skipped, "jobs_sha256": sha256_file(jobs_path),
         "created": datetime.now(UTC).isoformat(timespec="seconds"),
     }
-    (out / "build_config.json").write_text(json.dumps(config, indent=2) + "\n", encoding="utf-8")
+    _write_json(out / "build_config.json", config)
     print(f"Da tao {len(pairs)} cap tu {config['base_samples']} mau, bo qua {len(skipped)}.")
     print(_signal_evasion_table(signal_rows))
     return 0
+
+
+def _write_json(path: Path, value: object) -> None:
+    path.write_text(json.dumps(value, indent=2, ensure_ascii=True) + "\n", encoding="utf-8")
 
 
 def _write_jsonl(path: Path, rows: Iterable[Mapping]) -> None:
