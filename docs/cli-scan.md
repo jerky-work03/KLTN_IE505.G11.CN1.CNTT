@@ -49,7 +49,7 @@ Tiến độ in ra stderr, báo cáo in ra stdout. Khi chạy trong CI nên coi 
 - `--archive`: file được so với `integrity` trong lockfile, không hỏi registry.
   - Khớp: báo cáo JSON ghi thuật toán ở `verified_by`.
   - Lệch: vẫn quét và có cảnh báo `local_archive_hash_mismatch`, nhưng không bao giờ kết luận `benign` (thành `inconclusive`). Không báo `error` vì bản đóng gói lại, như ZIP của Datadog, luôn khác hash của file gốc.
-  - Không có hash để so (`requirements.txt`, `--package`, hoặc lockfile thiếu `integrity`): kết luận giữ nguyên, có cảnh báo `local_archive_not_verified`.
+  - Không có hash để so (`requirements.txt`, `--package`, hoặc lockfile thiếu `integrity`): có cảnh báo `local_archive_not_verified` và cũng không bao giờ kết luận `benign`, vì không có gì chứng minh file đó đúng là gói được nêu tên. Muốn nhận `benign` (mã thoát 0), cần lockfile có `integrity` khớp với file.
 
 ## Quyết định
 

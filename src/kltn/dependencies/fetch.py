@@ -161,7 +161,7 @@ def read_local(path: Path, integrity: str | None = None) -> PackageFile:
     """A file the user supplies, compared with the lockfile hash when there is one.
 
     A mismatch is recorded, not raised: a repackaged copy, such as a Datadog ZIP, never has the
-    hash of the published file. The caller must not call such a file benign.
+    hash of the published file. The caller must not call a file benign unless the hash matched.
     """
     expected = _expected(integrity)
     if integrity and expected is None:

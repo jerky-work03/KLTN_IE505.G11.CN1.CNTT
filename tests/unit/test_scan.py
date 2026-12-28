@@ -318,7 +318,7 @@ def test_scan_command_with_a_local_archive(model, tmp_path, capsys):
     assert printed == json.loads(output.read_text())
     row, = printed["dependencies"]
     assert (row["package"], row["artifact"]["source"]) == ("@s/a", "local")
-    assert code == {"benign": 0, "inconclusive": 2}[row["status"]]
+    assert (code, row["status"]) == (2, "inconclusive")  # no hash to check the file against
 
 
 @pytest.mark.parametrize(("integrity", "expected"), [
@@ -327,7 +327,8 @@ def test_scan_command_with_a_local_archive(model, tmp_path, capsys):
                           ["local_archive_hash_mismatch"])),
     (f"{sri(DATA, 'sha1')} {sri(b'other')}",
      (2, "inconclusive", "local_archive_hash_mismatch", None, ["local_archive_hash_mismatch"])),
-    (None, (0, "benign", None, None, ["local_archive_not_verified"])),
+    (None, (2, "inconclusive", "local_archive_not_verified", None,
+            ["local_archive_not_verified"])),
 ])
 def test_local_archive_is_checked_against_the_lockfile_hash(tmp_path, integrity, expected):
     path = tmp_path / "a.tgz"
@@ -340,14 +341,18 @@ def test_local_archive_is_checked_against_the_lockfile_hash(tmp_path, integrity,
     assert all(warning in format_text(report) for warning in row["warnings"])
 
 
-def test_mismatched_local_archive_can_still_be_malicious(tmp_path):
+@pytest.mark.parametrize(("extra", "warning"), [
+    ({"integrity": sri(b"other")}, "local_archive_hash_mismatch"),
+    ({}, "local_archive_not_verified"),
+])
+def test_unverified_local_archive_can_still_be_malicious(tmp_path, extra, warning):
     path = tmp_path / "a.tgz"
     path.write_bytes(DATA)
-    report, code = run([dep(integrity=sri(b"other"))], ask=llm([MALICIOUS]),
+    report, code = run([dep(**extra)], ask=llm([MALICIOUS]),
                        local={("npm", "a", "1.0.0"): path})
     row, = report["dependencies"]
     assert (code, row["status"]) == (1, "malicious")
-    assert row["warnings"] == ["local_archive_hash_mismatch"]
+    assert row["warnings"] == [warning]
 
 
 def test_local_archive_with_an_unusable_lockfile_hash_is_an_error(tmp_path):
