@@ -25,6 +25,7 @@ Quy tac:
 - Tap test bi khoa: can --final va chi chay dung prompt da chon trong llm.toml. few_shot can --examples (goi train da duoc hai nguoi duyet).
 - Goi doc khong duoc ket luan tinh la bo sot; goi lanh tinh khong duoc ket luan dem rieng.
 - Chay lai cung lenh de tiep tuc khi het quota. Output nam ngoai Git.
+- Hai goi co prompt giong het chi goi LLM mot lan; goi thu hai van duoc ghi, voi ``reused_from``.
 """
 
 from __future__ import annotations
@@ -164,17 +165,26 @@ def f1_interval(truth: Mapping[str, Mapping], flags: Mapping[str, bool | None],
 
 
 def cost_and_time(records: Sequence[Mapping]) -> dict:
-    """Per package, over the answers used (T47)."""
-    answered = [r for r in records if r["answered"]]
+    """Per package, over the answers used (T47).
+
+    Answers reused from a package with the same prompt made no request, so they are counted in
+    ``reused`` and left out of latency, tokens and cost. ``cost_usd_mean`` is per real request;
+    ``cost_usd_per_package`` spreads the same total over every package, reused and unanswered
+    ones included, which is the figure for estimating the cost of a scan.
+    """
+    total = sum(r["answered"] for r in records)
+    answered = [r for r in records if r["answered"] and not r.get("reused_from")]
     if not answered:
-        return {"answered": 0}
+        return {"answered": total}
     latency = sorted(r["latency_ms"] for r in answered)
-    return {"answered": len(answered),
+    return {"answered": total, "reused": total - len(answered),
             "input_tokens_mean": round(statistics.fmean(r["input_tokens"] for r in answered)),
             "output_tokens_mean": round(statistics.fmean(r["output_tokens"] for r in answered)),
             "latency_ms_median": statistics.median(latency),
             "latency_ms_p95": latency[round(0.95 * (len(latency) - 1))],
             "cost_usd_mean": round(statistics.fmean(r["cost_usd"] for r in answered), 6),
+            "cost_usd_total": round(sum(r["cost_usd"] for r in answered), 6),
+            "cost_usd_per_package": round(sum(r["cost_usd"] for r in answered) / len(records), 6),
             "coverage_mean": round(statistics.fmean(r["coverage"] for r in answered), 3)}
 
 
@@ -263,13 +273,19 @@ def run_command(args: argparse.Namespace) -> int:
     except ValueError as exc:
         print(f"Thieu cau hinh: {exc}", file=sys.stderr)
         return 2
+    recorded = {(r["strategy"], match_key(r["sample_id"])) for r in hybrid.read_jsonl(store)
+                if r["answered"]}
     # Hash order mixes labels and ecosystems, so a run cut by the quota is still balanced.
     for number, sample in enumerate(sorted(samples, key=lambda r: _hash(r["sample_id"])), 1):
         for strategy in strategies:
             record = ask(sample, strategy)
-            if not record.pop("cached", False):
+            key = (strategy, match_key(sample["sample_id"]))
+            # A reused answer may come from another package with the same prompt: record it too.
+            if not record.pop("cached", False) or key not in recorded:
                 with store.open("a", encoding="utf-8", newline="\n") as stream:
                     stream.write(json.dumps(record, ensure_ascii=False) + "\n")
+                if record["answered"]:
+                    recorded.add(key)
             print(f"[{number}/{len(samples)}] {strategy:15} {record['status']:12} "
                   f"{record['reason'] or ''}", flush=True)
             if record["reason"] in hybrid.STOP_REASONS:
