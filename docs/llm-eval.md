@@ -23,11 +23,11 @@ Model `gemini-3.5-flash-lite`, `selector-v2`, 600 request, tất cả có câu t
 | Hybrid, `static_evidence` | 79 | 21 | 0 | 100 | 1,000 | 0,790 | 0,883 (0,830–0,925) | 0,000 |
 | Hybrid, `few_shot` | 82 | 18 | 0 | 100 | 1,000 | 0,820 | 0,901 (0,851–0,942) | 0,000 |
 | GuardDog | 84 | 16 | 9 | 91 | 0,903 | 0,840 | 0,870 (0,817–0,917) | 0,090 |
-| ML Random Forest, ngưỡng 0,170 | 94 | 6 | 6 | 94 | 0,940 | 0,940 | 0,940 (chưa tính KTC) | 0,060 |
+| ML Random Forest, ngưỡng 0,170 | 94 | 6 | 6 | 94 | 0,940 | 0,940 | 0,940 (0,905–0,970) | 0,060 |
 
 `few_shot` không kết luận được 1 gói lành tính (`alibaba-cost`), nên TN là 99; FPR không tính gói này. Các dòng khác không có gói lành tính chưa kết luận.
 
-Dòng ML do Nhu tính trên cùng danh sách (T50, PR #33, `results/tables/val200_methods.csv`). Mô hình và ngưỡng ML được chọn trên validation, nên số ở đây có thể lạc quan; so sánh cuối phải dùng tập test.
+Dòng ML do Nhu tính trên cùng danh sách (T50, PR #33, `results/tables/val200_methods.csv`). KTC bổ sung ngày 29/12/2026 bằng `f1_interval` của `scripts/run_llm.py`, từ mô hình đã xuất và ngưỡng 0,170; TP, FN, FP, TN tính lại khớp với bảng. Mô hình và ngưỡng ML được chọn trên validation, nên số ở đây có thể lạc quan; so sánh cuối phải dùng tập test.
 
 `static_evidence` không hơn `zero_shot` (F1 0,895 so với 0,907, p = 0,69). Một cách giải thích là selector-v2 đã dùng dấu hiệu tĩnh để chọn file và dòng cho cả hai kiểu prompt, nên `zero_shot` cũng hưởng lợi từ phân tích tĩnh. Phép so sánh này chỉ đo phần danh sách phát hiện thêm vào prompt, không đo toàn bộ giá trị của bằng chứng tĩnh (xem [llm-file-selector.md](llm-file-selector.md)). Chưa có run nào dùng selector không có dấu hiệu tĩnh trên 200 gói này để kiểm chứng.
 
