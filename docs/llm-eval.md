@@ -124,7 +124,7 @@ Free tier cho 500 request mỗi ngày, nên cần khoảng 3 ngày; chạy lại
 
 Hai gói có prompt giống hệt chỉ gọi LLM một lần; gói thứ hai dùng lại câu trả lời và được ghi với `reused_from`. Trước ngày 28/12/2026 script không ghi gói thứ hai, nên `llm_results.jsonl` có thể thiếu gói dù `run` đã in `Xong.`, và `report` bỏ qua cả run. Để bù, chạy lại lệnh `run` với script mới và đúng `llm.toml` cũ (hash phải khớp `run_config.json`): gói thiếu lấy câu trả lời đã có, không gọi API. Gói lỗi, nếu có, vẫn được hỏi lại.
 
-Run `llm-test-20261226` in `Xong.` ngày 28/12/2026 với 1.229/1.230 gói được ghi: 1.224 gói có câu trả lời, 5 gói `no_content`, thiếu 1 gói dùng lại câu trả lời là `pypi:rich-figlet@0.0.1`. Commit dùng để bù gói này: chưa bù, ghi vào đây khi chạy.
+Run `llm-test-20261226` in `Xong.` ngày 28/12/2026 với 1.229/1.230 gói được ghi: 1.224 gói có câu trả lời, 5 gói `no_content`, thiếu 1 gói dùng lại câu trả lời là `pypi:rich-figlet@0.0.1`. Đã bù gói này lúc 17:53 cùng ngày bằng commit `76ea2ab`, không gọi API: gói dùng lại câu trả lời của `pypi:myownpyfiglet@0.0.1`. Run hiện đủ 1.230/1.230 gói: 1.225 gói có câu trả lời, 5 gói `no_content`. Các lần chạy trước dùng commit `2bf3bf5`; cả hai commit được ghi trong `run_config.json`.
 
 Report ghi hai số chi phí (T47), tính từ cùng một tổng `cost_usd_total`:
 
