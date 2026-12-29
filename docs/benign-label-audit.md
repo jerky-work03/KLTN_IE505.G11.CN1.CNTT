@@ -26,8 +26,10 @@ Hai phiếu khớp 113/120 gói (94,2%), Cohen's kappa 0,34. Có 111 gói cả h
 
 ## Lượt đọc tay: 39 gói
 
-- Gồm cả 9 gói nêu trên và 30 gói bốc ngẫu nhiên từ 111 gói còn lại: sắp theo số thứ tự, `random.Random(42).sample(..., 30)`, rồi trộn cả 39 gói với seed 43.
-- Danh sách: [`benign_audit_recheck_39.csv`](../data/manifests/benign_audit_recheck_39.csv); cột `audit_number` là số thứ tự trong danh sách 120 gói.
+- Gồm cả 9 gói nêu trên và 30 gói bốc ngẫu nhiên từ 111 gói còn lại: sắp theo số thứ tự rồi `random.Random(42).sample(..., 30)`. Xếp 9 gói trước, 30 gói sau, mỗi nhóm tăng dần theo số thứ tự, rồi trộn cả 39 gói với seed 43.
+- Danh sách: [`benign_audit_recheck_39.csv`](../data/manifests/benign_audit_recheck_39.csv); cột `audit_number` là số thứ tự trong danh sách 120 gói, cột `group` là `disputed` (9 gói) hoặc `random` (30 gói).
+- Tạo lại danh sách, không gọi mạng: `PYTHONPATH=src python scripts/select_label_audit.py --recheck-out data/manifests/benign_audit_recheck_39.csv`.
+- Người đọc tay không mở file CSV này hoặc script trước khi cả hai chấm xong, vì cột `group` cho biết gói nào từng gây tranh luận. Phiếu chấm không có cột này.
 - Hiếu và Nhu tự đọc mã và tự viết căn cứ, không trao đổi, không mở lại phiếu lượt đầu trước khi cả hai xong. Không dùng AI để kết luận hoặc viết căn cứ; nếu hỏi AI một đoạn mã làm gì thì ghi vào phiếu.
 - Bốn điểm cần xem: script cài đặt, lời gọi mạng, mã chạy động, mã bị làm rối. Chỉ đọc mã, không cài hoặc chạy gói.
 

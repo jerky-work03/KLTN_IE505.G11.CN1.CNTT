@@ -1,6 +1,7 @@
 """Chon 120 goi lanh tinh de hai nguoi kiem tra nhan bang tay (de cuong bo sung, muc 1.2).
 
     PYTHONPATH=src python scripts/select_label_audit.py --out data/manifests/benign_audit_120.csv
+    PYTHONPATH=src python scripts/select_label_audit.py --recheck-out data/manifests/benign_audit_recheck_39.csv
 
 - Tong the: moi goi lanh tinh trong split_v1.csv, khong phan biet train/val/test.
 - Mau: 20 goi cho moi cap (he sinh thai, nhom luot tai). Goi duoc xao tron voi seed co dinh, roi lay
@@ -9,6 +10,8 @@
   nhom, nen script tra lai luot tai 30 ngay truoc ngay thu thap metadata. Goi sat nguong co the khac
   nhom goc.
 - Chi gui ten goi toi api.npmjs.org va pypistats.org.
+- --recheck-out chon 39 goi doc tay tu benign_audit_120.csv, khong goi mang: 9 goi trong DISPUTED va
+  30 goi boc ngau nhien tu 111 goi con lai.
 """
 
 from __future__ import annotations
@@ -34,6 +37,12 @@ SEED, PER_GROUP = 42, 20
 BUCKETS = (("popular", 100_000), ("medium", 1_000), ("small", 0))
 WINDOW = {"npm": ("2026-10-12", "2026-11-10"), "pypi": ("2026-10-20", "2026-11-18")}
 FIELDS = ("number", "sample_id", "ecosystem", "package", "version", "bucket", "downloads_30d")
+
+# Numbers in benign_audit_120.csv that at least one first-round form did not mark benign. The forms
+# hold package code and stay out of Git, so the numbers are recorded here.
+DISPUTED = (33, 38, 42, 50, 71, 84, 95, 103, 115)
+RECHECK_RANDOM = 30
+RECHECK_FIELDS = ("number", "audit_number", "sample_id", "ecosystem", "package", "version", "group")
 
 
 def bucket_of(downloads: int) -> str:
@@ -92,14 +101,40 @@ def choose(rows: list[dict], lookup, per_group: int = PER_GROUP, seed: int = SEE
     return [{**row, "number": number} for number, row in enumerate(chosen, 1)]
 
 
-def benign_packages(root: Path = ROOT) -> list[dict]:
-    def read(name: str) -> list[dict]:
-        with (root / "data/manifests" / name).open(encoding="utf-8", newline="") as source:
-            return list(csv.DictReader(source))
+def choose_recheck(sample: list[dict], disputed: tuple[int, ...] = DISPUTED,
+                   n_random: int = RECHECK_RANDOM, seed: int = SEED) -> list[dict]:
+    """Every disputed package plus ``n_random`` drawn from the rest, in one mixed order."""
+    by_number = {int(row["number"]): row for row in sample}
+    missing = sorted(set(disputed) - set(by_number))
+    if missing:
+        raise ValueError(f"disputed numbers not in the sample: {missing}")
+    rest = sorted(set(by_number) - set(disputed))
+    drawn = random.Random(seed).sample(rest, n_random)
+    # Both parts are sorted before the shuffle; another starting order gives another list.
+    order = [(n, "disputed") for n in sorted(disputed)] + [(n, "random") for n in sorted(drawn)]
+    random.Random(seed + 1).shuffle(order)
+    return [{**by_number[audit_number], "number": number, "audit_number": audit_number, "group": group}
+            for number, (audit_number, group) in enumerate(order, 1)]
 
-    listed = {match_key(r["sample_id"]) for r in read("split_v1.csv") if r["label"] == "benign"}
+
+def read_manifest(name: str, root: Path = ROOT) -> list[dict]:
+    with (root / "data/manifests" / name).open(encoding="utf-8", newline="") as source:
+        return list(csv.DictReader(source))
+
+
+def write_csv(path: Path, fields: tuple[str, ...], rows: list[dict]) -> None:
+    with path.open("w", encoding="utf-8", newline="") as target:
+        writer = csv.DictWriter(target, fields, extrasaction="ignore", lineterminator="\n")
+        writer.writeheader()
+        writer.writerows(rows)
+    print(f"Da ghi {len(rows)} goi vao {path}")
+
+
+def benign_packages(root: Path = ROOT) -> list[dict]:
+    listed = {match_key(r["sample_id"]) for r in read_manifest("split_v1.csv", root)
+              if r["label"] == "benign"}
     rows = [r for name in ("benign_npm_manifest.csv", "benign_pypi_manifest.csv")
-            for r in read(name) if match_key(r["sample_id"]) in listed]
+            for r in read_manifest(name, root) if match_key(r["sample_id"]) in listed]
     if len(rows) != len(listed):
         raise ValueError(f"{len(listed)} benign packages in the split, {len(rows)} in the manifests")
     return rows
@@ -107,8 +142,14 @@ def benign_packages(root: Path = ROOT) -> list[dict]:
 
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
-    parser.add_argument("--out", type=Path, required=True)
+    target = parser.add_mutually_exclusive_group(required=True)
+    target.add_argument("--out", type=Path, help="write the 120-package sample (queries downloads)")
+    target.add_argument("--recheck-out", type=Path, help="write the 39-package hand-read list")
     args = parser.parse_args(argv)
+
+    if args.recheck_out:
+        write_csv(args.recheck_out, RECHECK_FIELDS, choose_recheck(read_manifest("benign_audit_120.csv")))
+        return 0
 
     def lookup(ecosystem: str, package: str) -> int:
         downloads = monthly_downloads(ecosystem, package)
@@ -116,12 +157,7 @@ def main(argv: list[str] | None = None) -> int:
         time.sleep(0.2 if ecosystem == "npm" else 1.0)
         return downloads
 
-    chosen = choose(benign_packages(), lookup)
-    with args.out.open("w", encoding="utf-8", newline="") as target:
-        writer = csv.DictWriter(target, FIELDS, extrasaction="ignore", lineterminator="\n")
-        writer.writeheader()
-        writer.writerows(chosen)
-    print(f"Da ghi {len(chosen)} goi vao {args.out}")
+    write_csv(args.out, FIELDS, choose(benign_packages(), lookup))
     return 0
 
 
