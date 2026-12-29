@@ -47,8 +47,8 @@ Script dừng ở đầu mỗi bước, bấm Enter để đi tiếp.
 | --- | --- | --- |
 | 1. Dự án | `package.json` với bốn dependency | Nhìn tên gói thì không biết gói nào độc. Tên `advanced-korean-search` trông như một thư viện tìm kiếm bình thường. |
 | 2. Chỉ dùng registry, mã thoát 2 | Gói độc báo `not_on_registry` | npm đã gỡ gói này. Công cụ không kiểm tra được thì báo lỗi, không coi là an toàn. |
-| 3. Thêm archive đã lưu, chỉ chạy ML, mã thoát 2 | Gói độc 0,978 và `sax` 0,116 đều là `INCONCLUSIVE` | ML nhanh và không tốn phí, lọc được hai gói lành. Hai gói vượt ngưỡng chỉ là nghi ngờ, chưa phải kết luận. |
-| 4. Pipeline đầy đủ, mã thoát 1 | Gói độc `MALICIOUS` kèm file và dòng, `sax` thành `BENIGN` | LLM chỉ đọc 2 trong 4 gói. Nó chỉ vào `index.js`: gửi địa chỉ IP công khai của máy cài đặt ra ngoài. Câu chữ và số dòng có thể khác giữa các lần chạy (đã gặp dòng 4 và dòng 52), nên đọc theo màn hình. Chi phí khoảng 0,002 USD. Mã thoát 1 giúp CI chặn bản build. |
+| 3. Thêm archive đã lưu, chỉ chạy ML, mã thoát 2 | Gói độc 0,978 và `sax` 0,116 đều là `INCONCLUSIVE` | ML nhanh và không tốn phí, lọc được hai gói lành. Hai gói vượt ngưỡng chỉ là nghi ngờ, chưa phải kết luận. Dòng `! local_archive_not_verified` báo rằng lockfile không có mã băm để đối chiếu archive này. |
+| 4. Pipeline đầy đủ, mã thoát 1 | Gói độc `MALICIOUS` kèm file và dòng, `sax` thành `BENIGN` | LLM chỉ đọc 2 trong 4 gói. Nó chỉ vào `index.js`: gửi địa chỉ IP công khai của máy cài đặt ra ngoài. Câu chữ và số dòng có thể khác giữa các lần chạy (đã gặp dòng 4, 52 và 54), nên đọc theo màn hình. Chi phí khoảng 0,002 USD. Mã thoát 1 giúp CI chặn bản build. |
 
 **Câu kết:** ML lọc nhanh, LLM giải thích phần còn nghi ngờ, còn gói không kiểm tra được thì không bao giờ được coi là an toàn.
 
@@ -60,7 +60,7 @@ Script dừng ở đầu mỗi bước, bấm Enter để đi tiếp.
 | Bước 4 ra mã thoát 2 | LLM lỗi hoặc không chắc nên công cụ trả `inconclusive`. Nói đây là hành vi đúng, rồi chuyển sang bản lưu |
 | Registry chậm | Chờ hoặc chuyển sang bản lưu |
 
-Bản lưu `demo/saved/scan.txt` là lần chạy thật trên VM ngày 25/12/2026. URL nhận dữ liệu của gói độc đã được làm mất hiệu lực (`hxxps`, bỏ mã định danh).
+Bản lưu `demo/saved/scan.txt` là lần chạy thật trên VM ngày 29/12/2026, sau khi công cụ đối chiếu mã băm của archive cục bộ (PR #48). URL nhận dữ liệu của gói độc đã được làm mất hiệu lực (`hxxps`, bỏ mã định danh).
 
 ## Câu hỏi có thể gặp
 
