@@ -10,7 +10,7 @@ from pathlib import Path
 
 import pytest
 
-from kltn.data.archive import read_archive
+from kltn.data.archive import ArchiveFile, read_archive
 
 _ROOT = Path(__file__).resolve().parents[2]
 _spec = importlib.util.spec_from_file_location("run_robustness", _ROOT / "scripts/run_robustness.py")
@@ -79,6 +79,21 @@ def test_build_makes_pairs_jobs_and_signal_deltas(base):
     config = json.loads((out / "build_config.json").read_text())
     assert config["base_samples"] == 1 and config["transforms"] == ["string_split",
                                                                      "call_indirection"]
+
+
+def test_archive_keeps_names_that_are_too_long_for_ustar(tmp_path):
+    # Loi cu: cloud-datasets@9.9.9 va mistralai@2.4.6 lam build dung voi "name is too long".
+    long_name = "docs/" + "x" * 120 + ".py"  # USTAR chi cho 100 ky tu sau dau / cuoi cung
+    files = [ArchiveFile("setup.py", 2, b"a\n"), ArchiveFile(long_name, 2, b"b\n"),
+             ArchiveFile("end.py", 2, b"c\n")]
+    out = tmp_path / "pkg.tar.gz"
+    assert rr.write_targz(files, "pkg-1", out) == rr.sha256_file(out)
+
+    content = read_archive(out)
+    assert not content.error
+    assert {f.path: f.data for f in content.files} == {f.path: f.data for f in files}
+    with tarfile.open(out) as tar:  # chi file ten dai co header PAX
+        assert [bool(m.pax_headers) for m in tar.getmembers()] == [False, True, False]
 
 
 def test_build_makes_a_run_dir_the_guarddog_driver_accepts(base):

@@ -173,6 +173,11 @@ trong `results/README.md` là cùng file ở dạng LF.
 - **Giới hạn biết trước:** trên validation `call_indirection` chỉ sửa khoảng 18% gói npm, tức khoảng
   18 trong 100 gói, nên không kết luận riêng cho npm ở phép này.
 
+**Sửa lỗi khi chạy (29/12/2026):** lượt đầu dừng ở bước build, trước khi quét gói nào, vì định dạng USTAR
+không chứa được tên file quá dài trong 2/627 gói (`cloud-datasets@9.9.9`, `mistralai@2.4.6`). `write_targz`
+nay chỉ dùng PAX cho những file đó, các file khác vẫn là USTAR. Lượt chạy lại dùng code `4924982` kèm bản
+vá này; danh sách gói, phép biến đổi và cách tính không đổi.
+
 ## Giới hạn
 
 - Biến đổi ở mức mã nguồn; không mô phỏng trình đóng gói hay trình làm rối thực tế, nên là cận
