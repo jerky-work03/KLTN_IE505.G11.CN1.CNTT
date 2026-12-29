@@ -78,6 +78,24 @@ def load_ml(path: Path, truth: dict[str, dict]) -> dict[str, bool | None]:
     return out
 
 
+def load_exclusions(path: Path, split_csv: Path) -> dict[str, str]:
+    """``khoa -> ly do`` cua goi lanh tinh bi loai vi sai nhan (docs/benign-label-audit.md, quy tac 2).
+
+    Dung khi file co goi la, goi khong phai lanh tinh, goi lap hoac thieu ly do: mot dong go sai se
+    lam chi so khac di ma khong ai biet.
+    """
+    known, out = load_truth(split_csv, "all"), {}
+    with path.open(encoding="utf-8-sig", newline="") as f:
+        for r in csv.DictReader(f):
+            key, reason = match_key(r["sample_id"]), (r["reason"] or "").strip()
+            if key not in known or known[key]["label"] != "benign":
+                raise ValueError(f"{r['sample_id']} khong phai goi lanh tinh trong {split_csv.name}")
+            if key in out or not reason:
+                raise ValueError(f"{r['sample_id']}: bi lap hoac thieu ly do")
+            out[key] = reason
+    return out
+
+
 def load_guarddog(path: Path, truth: dict[str, dict], min_risk: str) -> dict[str, bool | None]:
     """Ket qua GuardDog: thu muc run (batches/*/predictions.jsonl) hoac mot file jsonl.
 

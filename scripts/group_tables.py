@@ -7,6 +7,7 @@ Validation, 200 goi chung cua T46 (lay file tu nhanh cua Hieu neu chua merge):
   python scripts/group_tables.py --samples data/interim/llm_val_200.csv --tag val200
 Them LLM/pipeline (file predictions cua Hieu, moi dong co sample_id va status):
   --extra "LLM zero_shot=<llm_results.jsonl>@zero_shot" --extra "Pipeline=<predictions.jsonl>"
+Loai goi sai nhan (T46): --exclude data/manifests/label_exclusions.csv
 Test (chi khi moi lua chon da chot): --part test --final --ml-scores <diem test>
 
 Quy tac (deu chon tren validation): ML mot minh = nguong F1 cao nhat tren diem validation;
@@ -25,7 +26,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
 
-from kltn.evaluation.compare import load_guarddog, load_truth, match_key
+from kltn.evaluation.compare import load_exclusions, load_guarddog, load_truth, match_key
 from kltn.evaluation.group_tables import (
     PREVALENCES,
     category_table,
@@ -86,6 +87,7 @@ def main(argv=None) -> int:
     ap.add_argument("--part", default="val", choices=["val", "test"])
     ap.add_argument("--final", action="store_true")
     ap.add_argument("--samples", type=Path, help="CSV danh sach goi con (cot sample_id)")
+    ap.add_argument("--exclude", type=Path, help="CSV goi sai nhan bi loai (sample_id, reason)")
     ap.add_argument("--tag", help="ten bang (mac dinh = part)")
     ap.add_argument(
         "--ml-val-scores",
@@ -113,6 +115,11 @@ def main(argv=None) -> int:
         if missing:
             raise SystemExit(f"{len(missing)} goi trong --samples khong thuoc {args.part}")
         truth = {k: v for k, v in truth.items() if k in keep}
+    if args.exclude:
+        excluded = load_exclusions(args.exclude, args.split)
+        dropped = sorted(k for k in truth if k in excluded)
+        truth = {k: v for k, v in truth.items() if k not in excluded}
+        print(f"Loai {len(dropped)} goi sai nhan khoi bang: {', '.join(dropped) or 'khong co'}")
     tag = args.tag or args.part
 
     val_path = args.ml_val_scores or latest("artifacts/screening/*/val_scores.csv")

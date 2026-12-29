@@ -52,6 +52,25 @@ Mỗi gói ghi thêm căn cứ và mức độ đã đọc (trọn mã, hoặc c
 5. Khóa luận ghi rõ: AI đọc nháp 120 gói, người đọc tay 39 gói.
 6. Không đổi các quy tắc này sau khi đã xem chỉ số trên tập test.
 
+## Cách tính sau khi đọc xong
+
+1. Khi cả hai phiếu đã điền đủ, chạy script để lấy tỉ lệ đồng thuận, kappa và danh sách gói cần thống nhất. Script dừng nếu phiếu còn thiếu ô hoặc danh sách gói không khớp.
+
+   ```
+   PYTHONPATH=src python scripts/score_label_audit.py --hieu <phiếu Hiếu.xlsx> --nhu <phiếu Nhu.xlsx>
+   ```
+
+2. Hai người đọc lại các gói đó và ghi kết luận vào một file CSV có cột `number,verdict,reason`. `number` là số trong phiếu 39 gói. File phải có đúng các gói chấm khác nhau và các gói cả hai chấm độc hại, mỗi gói có lý do.
+3. Chạy lại với file thống nhất. Script áp dụng quy tắc 2 đến 4: số gói sai nhãn từng nhóm, cận trên 95%, có phải đọc tiếp 81 gói không, và danh sách gói bị loại.
+
+   ```
+   ... --agreed <thống nhất.csv> --exclusions-out data/manifests/label_exclusions.csv --out <kết quả.json>
+   ```
+
+4. Tính chỉ số với `--exclude data/manifests/label_exclusions.csv` ở cả `scripts/group_tables.py` và `scripts/run_llm.py report`, cho validation lẫn test. Ngưỡng ML không chọn lại khi loại gói.
+
+Nếu mọi gói đều được cả hai chấm cùng một mức thì kappa không xác định; script ghi `null`, chỉ báo tỉ lệ đồng thuận. Nếu gói bị loại thuộc tập huấn luyện thì mô hình đã học với nhãn sai của gói đó; quy tắc hiện không yêu cầu huấn luyện lại, nên phải nêu số gói này trong báo cáo.
+
 ## Giới hạn
 
 - Mẫu chia đều theo nhóm lượt tải, gần với cách chọn dữ liệu ban đầu, nhưng 120 gói không đủ để ước lượng riêng cho từng nhóm.
