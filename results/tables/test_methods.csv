@@ -1,0 +1,13 @@
+method,ecosystem,tp,fn,fp,tn,benign_missing,precision,recall,f1,fpr
+GuardDog (risk>=suspicious),all,461,166,53,540,10,0.8969,0.7352,0.8081,0.0894
+GuardDog (risk>=suspicious),npm,205,94,19,278,4,0.9152,0.6856,0.7839,0.0640
+GuardDog (risk>=suspicious),pypi,256,72,34,262,6,0.8828,0.7805,0.8285,0.1149
+ML Random Forest (nguong 0.170),all,546,81,56,547,0,0.9070,0.8708,0.8885,0.0929
+ML Random Forest (nguong 0.170),npm,264,35,39,262,0,0.8713,0.8829,0.8771,0.1296
+ML Random Forest (nguong 0.170),pypi,282,46,17,285,0,0.9431,0.8598,0.8995,0.0563
+LLM zero_shot,all,479,148,0,601,2,1.0000,0.7640,0.8662,0.0000
+LLM zero_shot,npm,196,103,0,300,1,1.0000,0.6555,0.7919,0.0000
+LLM zero_shot,pypi,283,45,0,301,1,1.0000,0.8628,0.9264,0.0000
+Pipeline,all,460,167,0,602,1,1.0000,0.7337,0.8464,0.0000
+Pipeline,npm,193,106,0,300,1,1.0000,0.6455,0.7846,0.0000
+Pipeline,pypi,267,61,0,302,0,1.0000,0.8140,0.8975,0.0000

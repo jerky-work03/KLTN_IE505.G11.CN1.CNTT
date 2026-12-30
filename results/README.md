@@ -2,7 +2,7 @@
 
 Thư mục này chỉ chứa bảng và hình đã tổng hợp, không chứa mẫu, đặc trưng hay prediction thô (những thứ đó nằm trên VM, ngoài Git). Mọi số liệu tính trên `data/manifests/split_v1.csv` (sha256 `94ba36ce…5079`).
 
-**Trạng thái 25/12/2026:** đã có đủ kết quả trên **validation** (1.205 gói, hoặc 200 gói của T46 khi có LLM). Kết quả trên **test** (1.230 gói) chưa có; sẽ chạy đúng một lần với `--final` sau khi T46 chạy LLM trên test. Mô hình, ngưỡng và prompt đều được chọn trên validation, nên số validation có thể lạc quan; so sánh cuối cùng dùng tập test.
+**Trạng thái 30/12/2026:** đã có kết quả trên **validation** (1.205 gói, hoặc 200 gói của T46 khi có LLM) và trên **test** (1.230 gói, tính một lần ngày 30/12/2026). Còn thiếu T55 với LLM và pipeline, và T56 trên test. Mô hình, ngưỡng và prompt đều được chọn trên validation, nên số validation có thể lạc quan; so sánh cuối cùng dùng tập test.
 
 ## Bảng
 
@@ -22,6 +22,10 @@ Thư mục này chỉ chứa bảng và hình đã tổng hợp, không chứa m
 | `tables/llm_explain_scores.csv` | Điểm từng bằng chứng của hai người và điểm thống nhất, không kèm mã | T57 | như trên |
 | `tables/val_robustness.csv` | Độ bền trước làm rối mã trên 607 gói độc validation: recall trước/sau và tỉ lệ né của GuardDog, ML (0,170) và bước sàng lọc (0,094) theo từng phép biến đổi, chung và theo npm/PyPI. Chưa có LLM và pipeline | T55 | `scripts/run_robustness.py evaluate`, chạy riêng cho cả tập, npm và PyPI |
 | `tables/val_injection.csv` | Prompt injection trên 20 gói độc validation, payload `dev`: tỉ lệ tấn công thành công của LLM theo biến thể prompt, payload và hệ sinh thái. Chỉ để kiểm tra quy trình; chưa có hybrid và tập test | T56 | Tổng hợp từ `scripts/run_injection.py evaluate`, tách thêm npm/PyPI |
+| `tables/test_methods.csv` | Bốn phương án (GuardDog, ML, LLM `zero_shot`, pipeline) trên 1.230 gói test: TP, FN, FP, TN, precision, recall, F1, FPR, chung và theo npm/PyPI. KTC và McNemar ở `docs/llm-eval.md` | T46, T50, T52 | `scripts/group_tables.py --part test --final` với `--extra` cho LLM và pipeline |
+| `tables/test_routing.csv` | Định tuyến ML → LLM trên test: gọi LLM 686/1.230, giữ 576/627 gói độc | T51 | như trên |
+| `tables/test_category.csv` | Recall theo loại tấn công trên test, gồm 16 gói compromised_lib của PyPI | T53 | như trên |
+| `tables/test_robustness.csv` | Như `val_robustness.csv`, trên 627 gói độc test, thêm KTC Wilson 95% của tỉ lệ né. Chưa có LLM và pipeline | T55 | `scripts/run_robustness.py evaluate`, chạy riêng cho cả tập, npm và PyPI |
 
 ## Hình
 
@@ -32,10 +36,8 @@ Thư mục này chỉ chứa bảng và hình đã tổng hợp, không chứa m
 
 ## Kết quả LLM nằm ở `docs/`
 
-Dòng LLM và pipeline của bảng 4 phương án, so sánh ba kiểu prompt, chi phí và độ trễ (T46, T47) nằm trong `docs/llm-eval.md`; tiêu chí, kết quả và mẫu chấm lời giải thích (T57) nằm trong `docs/llm-explanations.md` và `data/manifests/llm_explain_30.csv`.
+KTC, kiểm định từng cặp, so sánh ba kiểu prompt, chi phí và độ trễ (T46, T47) nằm trong `docs/llm-eval.md`; tiêu chí, kết quả và mẫu chấm lời giải thích (T57) nằm trong `docs/llm-explanations.md` và `data/manifests/llm_explain_30.csv`.
 
-## Còn thiếu (sau khi chạy test)
+## Còn thiếu
 
-- [ ] `tables/test_methods.csv`, `test_routing.csv`, `test_category.csv`: chạy `scripts/group_tables.py --part test --final` một lần.
-- [ ] Chi phí và độ trễ LLM trên test (T47).
-- [ ] Kết quả robustness: T55 còn LLM, pipeline và tập test (GuardDog, ML trên validation đã có); T56 prompt injection còn hybrid và tập test (LLM trên 20 gói validation đã có).
+- [ ] Kết quả robustness: T55 còn LLM và pipeline trên 200 gói test (GuardDog, ML trên validation và test đã có); T56 prompt injection còn hybrid và tập test (LLM trên 20 gói validation đã có).

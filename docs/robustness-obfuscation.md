@@ -188,6 +188,30 @@ Commit này chỉ thêm `batch`, `source_label` và thư mục run cho driver Gu
   nhánh này: nội dung giải nén của 280/280 archive giống hệt nhau. SHA-256 của archive có thể khác giữa
   hai lần build vì gzip ghi giờ tạo vào đầu file.
 
+## Kết quả trên tập test: GuardDog và ML (29/12/2026)
+
+Đủ 627 gói độc test (299 npm, 328 PyPI), run `robustness-test-20261229`, code `4924982` kèm bản vá tên file dài ở trên. Không gói nào bị bỏ, không có lỗi quét sau biến đổi. **Chưa có LLM và hybrid.** Bảng đầy đủ: [`results/tables/test_robustness.csv`](../results/tables/test_robustness.csv).
+
+| Phương pháp | Transform | Recall trước | Recall sau | Né / gốc | Tỷ lệ né (KTC 95%) | Né npm | Né PyPI | Né trên gói có sửa |
+|---|---|---|---|---|---|---|---|---|
+| GuardDog | `identity` | 0,7352 | 0,7400 | 0/461 | 0 (0–0,0083) | 0/205 | 0/256 | – |
+| GuardDog | `string_split` | 0,7352 | 0,7145 | 16/461 | 0,0347 (0,0215–0,0556) | 5/205 | 11/256 | 16/355 (0,0451) |
+| GuardDog | `string_escape` | 0,7352 | 0,7512 | 4/461 | 0,0087 (0,0034–0,0221) | 1/205 | 3/256 | 4/365 (0,0110) |
+| GuardDog | `call_indirection` | 0,7352 | 0,7065 | 24/461 | 0,0521 (0,0352–0,0763) | 0/205 | 24/256 | 24/242 (0,0992) |
+| ML 0,170 | `identity` | 0,8708 | 0,8724 | 0/546 | 0 (0–0,0070) | 0/264 | 0/282 | – |
+| ML 0,170 | `string_split` | 0,8708 | 0,8724 | 3/546 | 0,0055 (0,0019–0,0160) | 1/264 | 2/282 | 3/361 (0,0083) |
+| ML 0,170 | `string_escape` | 0,8708 | 0,8724 | 4/546 | 0,0073 (0,0029–0,0187) | 3/264 | 1/282 | 4/372 (0,0108) |
+| ML 0,170 | `call_indirection` | 0,8708 | 0,8612 | 8/546 | 0,0147 (0,0074–0,0286) | 0/264 | 8/282 | 8/255 (0,0314) |
+
+Bước sàng lọc của hybrid (ML ở ngưỡng 0,094) bị né nhiều nhất 8/576 gói (0,0139), ở `call_indirection`.
+
+- **Thứ tự giống validation:** `call_indirection` làm GuardDog giảm nhiều nhất, rồi tới `string_split`; `string_escape` gần như không giúp né. Cả 24 gói né được bằng `call_indirection` đều là PyPI.
+- **ML ít bị ảnh hưởng hơn GuardDog** ở phép mạnh nhất: 1,5% so với 5,2% gói đã bắt được. Hai tỷ lệ có mẫu số khác nhau (546 và 461 gói).
+- **npm chưa kết luận được với `call_indirection`:** phép này chỉ sửa 25/299 gói npm, trong đó GuardDog đã bắt 20.
+- **`identity` không làm GuardDog hay ML (0,170) bỏ sót gói nào**, nên các gói né ở trên không phải do đóng gói lại. Ở ngưỡng sàng lọc 0,094 có 1 gói né ngay ở `identity`, bằng mức của `string_split` và `string_escape`; hai phép này chưa cho thấy ảnh hưởng tới bước sàng lọc.
+- **GuardDog bắt thêm 3 gói PyPI ở `identity`** (`xinference@2.6.1`, `ultralytics@8.3.42`, `dataflux-pytorch@9.9.9`): lần quét gốc lỗi vì vượt giới hạn kích thước nên tính là bỏ sót, còn bản đóng gói lại quét được. Vì vậy Recall sau của GuardDog cao hơn một chút so với ảnh hưởng thật của phép biến đổi.
+- Bảng được tính lại bằng một script riêng không dùng code của repo và khớp 36/36 dòng. Bảng này đã bị mở một lần ngày 29/12, trước khi kiểm tra nhãn xong (xem [benign-label-audit.md](benign-label-audit.md)); không có quy tắc nào đổi sau đó.
+
 ## Giới hạn
 
 - Biến đổi ở mức mã nguồn; không mô phỏng trình đóng gói hay trình làm rối thực tế, nên là cận
