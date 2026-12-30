@@ -23,11 +23,11 @@ Model `gemini-3.5-flash-lite`, `selector-v2`, 600 request, tất cả có câu t
 | Hybrid, `static_evidence` | 79 | 21 | 0 | 100 | 1,000 | 0,790 | 0,883 (0,830–0,925) | 0,000 |
 | Hybrid, `few_shot` | 82 | 18 | 0 | 100 | 1,000 | 0,820 | 0,901 (0,851–0,942) | 0,000 |
 | GuardDog | 84 | 16 | 9 | 91 | 0,903 | 0,840 | 0,870 (0,817–0,917) | 0,090 |
-| ML Random Forest, ngưỡng 0,170 | 94 | 6 | 6 | 94 | 0,940 | 0,940 | 0,940 (chưa tính KTC) | 0,060 |
+| ML Random Forest, ngưỡng 0,170 | 94 | 6 | 6 | 94 | 0,940 | 0,940 | 0,940 (0,905–0,970) | 0,060 |
 
 `few_shot` không kết luận được 1 gói lành tính (`alibaba-cost`), nên TN là 99; FPR không tính gói này. Các dòng khác không có gói lành tính chưa kết luận.
 
-Dòng ML do Nhu tính trên cùng danh sách (T50, PR #33, `results/tables/val200_methods.csv`). Mô hình và ngưỡng ML được chọn trên validation, nên số ở đây có thể lạc quan; so sánh cuối phải dùng tập test.
+Dòng ML do Nhu tính trên cùng danh sách (T50, PR #33, `results/tables/val200_methods.csv`). KTC bổ sung ngày 29/12/2026 bằng `f1_interval` của `scripts/run_llm.py`, từ mô hình đã xuất và ngưỡng 0,170; TP, FN, FP, TN tính lại khớp với bảng. Mô hình và ngưỡng ML được chọn trên validation, nên số ở đây có thể lạc quan; so sánh cuối phải dùng tập test.
 
 `static_evidence` không hơn `zero_shot` (F1 0,895 so với 0,907, p = 0,69). Một cách giải thích là selector-v2 đã dùng dấu hiệu tĩnh để chọn file và dòng cho cả hai kiểu prompt, nên `zero_shot` cũng hưởng lợi từ phân tích tĩnh. Phép so sánh này chỉ đo phần danh sách phát hiện thêm vào prompt, không đo toàn bộ giá trị của bằng chứng tĩnh (xem [llm-file-selector.md](llm-file-selector.md)). Chưa có run nào dùng selector không có dấu hiệu tĩnh trên 200 gói này để kiểm chứng.
 
@@ -124,7 +124,7 @@ Free tier cho 500 request mỗi ngày, nên cần khoảng 3 ngày; chạy lại
 
 Hai gói có prompt giống hệt chỉ gọi LLM một lần; gói thứ hai dùng lại câu trả lời và được ghi với `reused_from`. Trước ngày 28/12/2026 script không ghi gói thứ hai, nên `llm_results.jsonl` có thể thiếu gói dù `run` đã in `Xong.`, và `report` bỏ qua cả run. Để bù, chạy lại lệnh `run` với script mới và đúng `llm.toml` cũ (hash phải khớp `run_config.json`): gói thiếu lấy câu trả lời đã có, không gọi API. Gói lỗi, nếu có, vẫn được hỏi lại.
 
-Run `llm-test-20261226` in `Xong.` ngày 28/12/2026 với 1.229/1.230 gói được ghi: 1.224 gói có câu trả lời, 5 gói `no_content`, thiếu 1 gói dùng lại câu trả lời là `pypi:rich-figlet@0.0.1`. Commit dùng để bù gói này: chưa bù, ghi vào đây khi chạy.
+Run `llm-test-20261226` in `Xong.` ngày 28/12/2026 với 1.229/1.230 gói được ghi: 1.224 gói có câu trả lời, 5 gói `no_content`, thiếu 1 gói dùng lại câu trả lời là `pypi:rich-figlet@0.0.1`. Đã bù gói này lúc 17:53 cùng ngày bằng commit `76ea2ab`, không gọi API: gói dùng lại câu trả lời của `pypi:myownpyfiglet@0.0.1`. Run hiện đủ 1.230/1.230 gói: 1.225 gói có câu trả lời, 5 gói `no_content`. Các lần chạy trước dùng commit `2bf3bf5`; cả hai commit được ghi trong `run_config.json`.
 
 Report ghi hai số chi phí (T47), tính từ cùng một tổng `cost_usd_total`:
 
