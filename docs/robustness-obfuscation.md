@@ -173,6 +173,21 @@ trong `results/README.md` là cùng file ở dạng LF.
 - **Giới hạn biết trước:** trên validation `call_indirection` chỉ sửa khoảng 18% gói npm, tức khoảng
   18 trong 100 gói, nên không kết luận riêng cho npm ở phép này.
 
+**Sửa lỗi khi chạy (29/12/2026):** lượt đầu dừng ở bước build, trước khi quét gói nào, vì định dạng USTAR
+không chứa được tên file quá dài trong 2/627 gói (`cloud-datasets@9.9.9`, `mistralai@2.4.6`). `write_targz`
+nay chỉ dùng PAX cho những file đó, các file khác vẫn là USTAR. Lượt chạy lại dùng code `4924982` kèm bản
+vá này; danh sách gói, phép biến đổi và cách tính không đổi.
+
+**Vì sao code `4924982` không có `a718ad2` mà không cần chạy lại:** lượt validation 27/12 cũng dùng
+`4924982` (`project_commit` trong `build_config.json`); `a718ad2` được commit sau khi lượt đó đã xong.
+Commit này chỉ thêm `batch`, `source_label` và thư mục run cho driver GuardDog. Ở cả hai lượt, script
+`gd_prepare.py` trên VM đã bù các phần này. So `4924982` với nhánh của bản vá:
+
+- Không đổi: phép biến đổi, đọc archive, đặc trưng, mô hình, cách đánh giá, cấu hình và script GuardDog.
+- Build thử cùng 70 gói tự tạo (40 PyPI, 30 npm, có tên file quá dài) bằng `4924982` kèm bản vá và bằng
+  nhánh này: nội dung giải nén của 280/280 archive giống hệt nhau. SHA-256 của archive có thể khác giữa
+  hai lần build vì gzip ghi giờ tạo vào đầu file.
+
 ## Giới hạn
 
 - Biến đổi ở mức mã nguồn; không mô phỏng trình đóng gói hay trình làm rối thực tế, nên là cận
