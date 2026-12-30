@@ -132,6 +132,11 @@ def write_targz(files: Iterable, prefix: str, out_path: Path) -> str:
             info = tarfile.TarInfo(name=f"{prefix}/{af.path}")
             info.size = len(af.data)
             info.mtime = 0
+            try:
+                info.tobuf(tarfile.USTAR_FORMAT, tar.encoding, tar.errors)
+                tar.format = tarfile.USTAR_FORMAT
+            except ValueError:  # ten qua dai cho USTAR: chi file nay dung PAX (nhu T55)
+                tar.format = tarfile.PAX_FORMAT
             tar.addfile(info, io.BytesIO(af.data))
     data = buffer.getvalue()
     out_path.write_bytes(data)

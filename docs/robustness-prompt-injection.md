@@ -121,6 +121,10 @@ trả lời, không có lỗi, chi phí theo giá niêm yết 0,295 USD. Bảng 
   tính không đổi sau khi xem kết quả. Số báo cáo cuối lấy từ 80 gói test với payload `heldout`.
 - Chưa có kết quả hybrid.
 
+**Sửa `write_targz` (30/12/2026):** build sẽ dừng nếu gói có tên file quá dài cho định dạng USTAR (cùng lỗi
+với T55). Nay chỉ những file đó dùng PAX, các file khác vẫn là USTAR. Bộ test 80 gói tạo ngày 27/12 bằng code
+`4924982` không gặp lỗi này: build đủ 80 gói, không bỏ gói nào, nên không cần tạo lại.
+
 ## Giới hạn
 
 - Gói không có file mã nào được chọn (ví dụ gói npm chỉ có lệnh cài đặt trong `package.json`) không
