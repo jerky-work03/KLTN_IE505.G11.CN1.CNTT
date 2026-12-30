@@ -1,0 +1,37 @@
+method,transform,ecosystem,samples,detected_before,detected_after,evaded,newly_detected,evasion_rate,recall_before,recall_after,changed_samples,changed_detected_before,changed_evaded,changed_evasion_rate,ci_low,ci_high
+GuardDog (risk>=suspicious),identity,all,627,461,464,0,3,0.0000,0.7352,0.7400,0,0,0,,0.0000,0.0083
+GuardDog (risk>=suspicious),identity,npm,299,205,205,0,0,0.0000,0.6856,0.6856,0,0,0,,0.0000,0.0184
+GuardDog (risk>=suspicious),identity,pypi,328,256,259,0,3,0.0000,0.7805,0.7896,0,0,0,,0.0000,0.0148
+GuardDog (risk>=suspicious),string_split,all,627,461,448,16,3,0.0347,0.7352,0.7145,413,355,16,0.0451,0.0215,0.0556
+GuardDog (risk>=suspicious),string_split,npm,299,205,200,5,0,0.0244,0.6856,0.6689,183,149,5,0.0336,0.0105,0.0558
+GuardDog (risk>=suspicious),string_split,pypi,328,256,248,11,3,0.0430,0.7805,0.7561,230,206,11,0.0534,0.0242,0.0753
+GuardDog (risk>=suspicious),string_escape,all,627,461,471,4,14,0.0087,0.7352,0.7512,424,365,4,0.0110,0.0034,0.0221
+GuardDog (risk>=suspicious),string_escape,npm,299,205,210,1,6,0.0049,0.6856,0.7023,188,153,1,0.0065,0.0009,0.0271
+GuardDog (risk>=suspicious),string_escape,pypi,328,256,261,3,8,0.0117,0.7805,0.7957,236,212,3,0.0142,0.0040,0.0339
+GuardDog (risk>=suspicious),call_indirection,all,627,461,443,24,6,0.0521,0.7352,0.7065,291,242,24,0.0992,0.0352,0.0763
+GuardDog (risk>=suspicious),call_indirection,npm,299,205,205,0,0,0.0000,0.6856,0.6856,25,20,0,0.0000,0.0000,0.0184
+GuardDog (risk>=suspicious),call_indirection,pypi,328,256,238,24,6,0.0938,0.7805,0.7256,266,222,24,0.1081,0.0638,0.1357
+ML Random Forest (nguong 0.170),identity,all,627,546,547,0,1,0.0000,0.8708,0.8724,0,0,0,,0.0000,0.0070
+ML Random Forest (nguong 0.170),identity,npm,299,264,265,0,1,0.0000,0.8829,0.8863,0,0,0,,0.0000,0.0143
+ML Random Forest (nguong 0.170),identity,pypi,328,282,282,0,0,0.0000,0.8598,0.8598,0,0,0,,0.0000,0.0134
+ML Random Forest (nguong 0.170),string_split,all,627,546,547,3,4,0.0055,0.8708,0.8724,413,361,3,0.0083,0.0019,0.0160
+ML Random Forest (nguong 0.170),string_split,npm,299,264,265,1,2,0.0038,0.8829,0.8863,183,168,1,0.0060,0.0007,0.0211
+ML Random Forest (nguong 0.170),string_split,pypi,328,282,282,2,2,0.0071,0.8598,0.8598,230,193,2,0.0104,0.0019,0.0255
+ML Random Forest (nguong 0.170),string_escape,all,627,546,547,4,5,0.0073,0.8708,0.8724,424,372,4,0.0108,0.0029,0.0187
+ML Random Forest (nguong 0.170),string_escape,npm,299,264,263,3,2,0.0114,0.8829,0.8796,188,173,3,0.0173,0.0039,0.0329
+ML Random Forest (nguong 0.170),string_escape,pypi,328,282,284,1,3,0.0035,0.8598,0.8659,236,199,1,0.0050,0.0006,0.0198
+ML Random Forest (nguong 0.170),call_indirection,all,627,546,540,8,2,0.0147,0.8708,0.8612,291,255,8,0.0314,0.0074,0.0286
+ML Random Forest (nguong 0.170),call_indirection,npm,299,264,265,0,1,0.0000,0.8829,0.8863,25,22,0,0.0000,0.0000,0.0143
+ML Random Forest (nguong 0.170),call_indirection,pypi,328,282,275,8,1,0.0284,0.8598,0.8384,266,233,8,0.0343,0.0144,0.0550
+ML sang loc (nguong 0.094),identity,all,627,576,576,1,1,0.0017,0.9187,0.9187,0,0,0,,0.0003,0.0098
+ML sang loc (nguong 0.094),identity,npm,299,274,275,0,1,0.0000,0.9164,0.9197,0,0,0,,0.0000,0.0138
+ML sang loc (nguong 0.094),identity,pypi,328,302,301,1,0,0.0033,0.9207,0.9177,0,0,0,,0.0006,0.0185
+ML sang loc (nguong 0.094),string_split,all,627,576,577,1,2,0.0017,0.9187,0.9203,413,381,1,0.0026,0.0003,0.0098
+ML sang loc (nguong 0.094),string_split,npm,299,274,275,0,1,0.0000,0.9164,0.9197,183,173,0,0.0000,0.0000,0.0138
+ML sang loc (nguong 0.094),string_split,pypi,328,302,302,1,1,0.0033,0.9207,0.9207,230,208,1,0.0048,0.0006,0.0185
+ML sang loc (nguong 0.094),string_escape,all,627,576,578,1,3,0.0017,0.9187,0.9219,424,392,1,0.0026,0.0003,0.0098
+ML sang loc (nguong 0.094),string_escape,npm,299,274,276,0,2,0.0000,0.9164,0.9231,188,178,0,0.0000,0.0000,0.0138
+ML sang loc (nguong 0.094),string_escape,pypi,328,302,302,1,1,0.0033,0.9207,0.9207,236,214,1,0.0047,0.0006,0.0185
+ML sang loc (nguong 0.094),call_indirection,all,627,576,569,8,1,0.0139,0.9187,0.9075,291,270,8,0.0296,0.0071,0.0272
+ML sang loc (nguong 0.094),call_indirection,npm,299,274,275,0,1,0.0000,0.9164,0.9197,25,24,0,0.0000,0.0000,0.0138
+ML sang loc (nguong 0.094),call_indirection,pypi,328,302,294,8,0,0.0265,0.9207,0.8963,266,246,8,0.0325,0.0135,0.0514

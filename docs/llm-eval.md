@@ -103,12 +103,73 @@ Hiếu và Nhu đã đồng ý; giá trị này được ghi vào `prompt` trong
 
 Kết quả này không chứng minh ba kiểu prompt tốt ngang nhau: với 200 gói, chênh lệch nhỏ có thể không phát hiện được. `few_shot` đắt hơn `zero_shot` khoảng 63% nhưng chỉ bắt thêm 1 gói độc.
 
+## Kết quả trên tập test (30/12/2026)
+
+1.230 gói test (627 độc, 603 lành tính), tính một lần bằng code `fed5ec9` sau khi kiểm tra nhãn xong và không loại gói nào ([benign-label-audit.md](benign-label-audit.md)). LLM là run `llm-test-20261226`, kiểu `zero_shot`. Mô hình, ngưỡng, prompt và luật GuardDog giữ nguyên như đã chọn trên validation.
+
+| Phương pháp | TP | FN | FP | TN | Precision | Recall | F1 (KTC 95%) | FPR | Lành tính chưa kết luận |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| GuardDog | 461 | 166 | 53 | 540 | 0,897 | 0,735 | 0,808 (0,784–0,832) | 0,089 | 10 |
+| ML Random Forest, ngưỡng 0,170 | 546 | 81 | 56 | 547 | 0,907 | 0,871 | 0,889 (0,870–0,905) | 0,093 | 0 |
+| LLM, `zero_shot` | 479 | 148 | 0 | 601 | 1,000 | 0,764 | 0,866 (0,845–0,887) | 0,000 | 2 |
+| Pipeline (ML 0,094 rồi LLM) | 460 | 167 | 0 | 602 | 1,000 | 0,734 | 0,846 (0,825–0,869) | 0,000 | 1 |
+
+F1 theo hệ sinh thái (KTC 95%):
+
+| Phương pháp | npm (299 độc, 301 lành tính) | PyPI (328 độc, 302 lành tính) |
+| --- | --- | --- |
+| GuardDog | 0,784 (0,746–0,822) | 0,828 (0,793–0,859) |
+| ML Random Forest | 0,877 (0,850–0,902) | 0,900 (0,874–0,923) |
+| LLM, `zero_shot` | 0,792 (0,752–0,830) | 0,926 (0,903–0,947) |
+| Pipeline | 0,785 (0,744–0,823) | 0,897 (0,871–0,921) |
+
+So sánh từng cặp bằng McNemar, gói chưa kết luận tính là sai:
+
+| A so với B | Chỉ A đúng | Chỉ B đúng | p |
+| --- | --- | --- | --- |
+| ML, LLM | 103 | 90 | 0,39 |
+| ML, pipeline | 102 | 71 | 0,022 |
+| LLM, pipeline | 19 | 1 | < 0,001 |
+| ML, GuardDog | 163 | 71 | < 0,001 |
+| LLM, GuardDog | 132 | 53 | < 0,001 |
+| Pipeline, GuardDog | 124 | 63 | < 0,001 |
+
+Thời gian và chi phí (T47), giá niêm yết của paid tier:
+
+| | LLM cho mọi gói | Pipeline |
+| --- | --- | --- |
+| Gói gửi tới LLM | 1.230 | 686 (55,8%) |
+| Chi phí tổng (USD) | 2,454 | 0,915 |
+| Chi phí trung bình mỗi gói đầu vào (USD) | 0,00200 | 0,00074 |
+| Độ trễ LLM trung vị / p95 (giây, gồm thử lại) | 1,5 / 4,7 | 1,5 / 4,8 |
+
+Bảng đầy đủ: `results/tables/test_methods.csv`, `test_routing.csv` (T51), `test_category.csv` (T53).
+
+### Đọc kết quả trên test
+
+- **ML có F1 cao nhất, nhưng chưa đủ bằng chứng để nói ML hơn LLM** (p = 0,39). Hai phương pháp sai theo hai kiểu khác nhau: ML bắt nhiều gói độc hơn và báo nhầm 56 gói lành tính; LLM bỏ sót nhiều hơn và không báo nhầm gói nào.
+- **GuardDog thấp hơn cả ba phương án còn lại** (p < 0,001).
+- **Pipeline giảm 44,2% số lần gọi LLM và 63% chi phí, đổi lại Recall giảm từ 0,764 xuống 0,734.** Bước sàng lọc loại 51 gói độc, trong đó LLM bắt được 19 gói. 116 gói độc khác được chuyển tới LLM nhưng LLM không bắt được.
+- **Ngưỡng sàng lọc không giữ được mức đã chọn:** trên validation giữ 98,0% gói độc (595/607), trên test chỉ 91,9% (576/627).
+- **Mọi phương án có số trên cả hai tập đều kém hơn validation:** F1 của GuardDog giảm từ 0,866 xuống 0,808, của ML từ 0,942 xuống 0,889. Không so trực tiếp LLM và pipeline với validation, vì validation chỉ có 200 gói và đã bỏ gói gần trùng.
+- **LLM yếu ở npm:** Recall 0,656, so với 0,863 ở PyPI. Với gói npm bị chiếm quyền (`compromised_lib`, 46 gói), LLM và pipeline bắt được 23, GuardDog 25, ML 30.
+- **PyPI có 16 gói `compromised_lib` trong test:** ML chỉ bắt 3, GuardDog 11, LLM 10. Validation không có gói PyPI nào thuộc loại này. Cỡ mẫu nhỏ nên chỉ nêu số, không kết luận.
+- FPR của LLM và pipeline là 0 trong khoảng 600 gói; FPR thật vẫn có thể tới khoảng 0,6% (cận trên 95%).
+- 17 gói độc không có kết luận từ LLM (10 không chắc, 5 không có nội dung để gửi, 2 trả JSON hỏng), đều tính là bỏ sót.
+
+### Cách tính và giới hạn
+
+- `scripts/group_tables.py --part test --final` tính bảng, `scripts/run_llm.py report` tính KTC và McNemar. KTC và McNemar của ML dùng cùng hai hàm `f1_interval` và `mcnemar`, vì `report` không có dòng ML.
+- Trước khi chạy test, cùng các bước này cho lại đúng mọi số validation đã công bố. Sau khi chạy, bảng test được tính lại bằng một script riêng không dùng code của repo và khớp 12/12 dòng.
+- Sáu phép McNemar chưa hiệu chỉnh cho so sánh nhiều lần. Với mức Bonferroni 0,0083, cặp ML và pipeline (p = 0,022) không còn khác biệt có ý nghĩa.
+- KTC lấy mẫu lại từng gói, không theo cụm gần trùng. Test có gói gần trùng nên KTC có thể hẹp hơn thực tế.
+- Ngày 29/12, tổng số kết luận của LLM trên test đã hiện ra khi đếm gói, chưa ghép với nhãn. Không có quy tắc hay cấu hình nào đổi sau đó.
+
 ## Chưa chốt
 
-- Chưa chạy tập test. Số liệu ở đây là validation, không báo cáo như kết quả cuối.
 - Phân tích lỗi: Nhu xác nhận cách xếp 15 gói bị bỏ sót theo nhóm A/B của T54, rồi viết chung với T54.
 
-## Chuẩn bị chạy tập test
+## Chuẩn bị chạy tập test (ghi trước khi chạy)
 
 Hiếu chốt ngày 24/12/2026: chạy `zero_shot` một lần trên cả tập test của `split_v1`, 1.230 gói (npm 299 độc, 301 lành tính; PyPI 328 độc, 302 lành tính). Danh sách: `data/manifests/llm_test_1230.csv`, gồm cả gói gần trùng để so được với ML và GuardDog trên toàn tập.
 
