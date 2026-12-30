@@ -225,3 +225,21 @@ def test_rerun_fills_the_package_an_older_run_left_out(setup):
         assert llm.latest(llm.hybrid.read_jsonl(store))["zero_shot"][
             llm.match_key(lost["sample_id"])]["answered"]
         assert _report(tmp_path)["metrics"]["zero_shot"]["all"]["tp"] == 2
+
+
+def test_report_leaves_out_mislabelled_packages(setup, capsys):
+    tmp_path, argv, _ = setup
+    assert llm.main(argv) == 0
+    split = tmp_path / "split.csv"
+    split.write_text((tmp_path / "s.csv").read_text(), encoding="utf-8")
+    exclude = tmp_path / "exclude.csv"
+    report = ["report", "--samples", str(tmp_path / "s.csv"), "--out-dir", str(tmp_path / "out"),
+              "--split", str(split), "--exclude", str(exclude)]
+    exclude.write_text("sample_id,reason\nnpm:b@1,gui du lieu ra ngoai\n", encoding="utf-8")
+    assert llm.main(report) == 0
+    result = json.loads((tmp_path / "out/report.json").read_text())
+    assert result["samples"] == 1 and result["excluded"] == {"npm:b@1": "gui du lieu ra ngoai"}
+    zero = result["metrics"]["zero_shot"]["all"]
+    assert (zero["tp"], zero["tn"], zero["fp"]) == (1, 0, 0)
+    assert result["details"]["zero_shot"]["answered"] == 1
+    assert "Loai 1 goi" in capsys.readouterr().out

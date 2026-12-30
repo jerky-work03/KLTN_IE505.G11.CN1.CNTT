@@ -47,7 +47,7 @@ sys.path.insert(0, str(ROOT / "scripts"))
 
 import run_hybrid as hybrid
 
-from kltn.evaluation.compare import evaluate, load_guarddog, match_key, mcnemar
+from kltn.evaluation.compare import evaluate, load_exclusions, load_guarddog, match_key, mcnemar
 from kltn.hybrid.pipeline import load_config, needs_llm
 from kltn.llm.prompts import STRATEGIES
 from kltn.llm.selector import SELECTOR_VERSION
@@ -300,18 +300,25 @@ def report_command(args: argparse.Namespace) -> int:
     truth = {match_key(r["sample_id"]): r for r in samples}
     out = args.out_dir.expanduser()
     by_strategy = latest(hybrid.read_jsonl(out / "llm_results.jsonl"))
+    excluded = load_exclusions(args.exclude, args.split) if args.exclude else {}
+    dropped = {key: excluded[key] for key in truth if key in excluded}
     methods: dict[str, dict[str, bool | None]] = {}
     details = {}
     for strategy, records in by_strategy.items():
         if set(records) != set(truth):
             print(f"{strategy}: moi co {len(set(records) & set(truth))}/{len(truth)} goi, bo qua.")
             continue
+        # The run must be complete first; only then are mislabelled packages left out.
+        records = {key: r for key, r in records.items() if key not in dropped}
         methods[strategy] = to_flags(records)
         reasons: dict[str, int] = {}
         for record in records.values():
             if record["reason"]:
                 reasons[record["reason"]] = reasons.get(record["reason"], 0) + 1
         details[strategy] = {**cost_and_time(list(records.values())), "undecided": reasons}
+    truth = {key: r for key, r in truth.items() if key not in dropped}
+    if args.exclude:
+        print(f"Loai {len(dropped)} goi sai nhan: {', '.join(dropped) or 'khong co'}")
     llm_methods = list(methods)
     if args.scores:
         scores = hybrid.read_jsonl(args.scores.expanduser())
@@ -326,7 +333,8 @@ def report_command(args: argparse.Namespace) -> int:
     if args.guarddog:
         methods["guarddog"] = load_guarddog(args.guarddog.expanduser(), truth, "suspicious")
     settled = {name: undecided_as_wrong(truth, flags) for name, flags in methods.items()}
-    result = {"run_id": out.name, "part": samples[0]["split"], "samples": len(samples),
+    result = {"run_id": out.name, "part": samples[0]["split"], "samples": len(truth),
+              "excluded": dropped,
               "metrics": {name: {scope: evaluate(truth, flags, None if scope == "all" else scope)
                                  for scope in ("all", "npm", "pypi")}
                           for name, flags in methods.items()},
@@ -380,6 +388,8 @@ def main(argv: list[str] | None = None) -> int:
     report.add_argument("--scores", type=Path, help="diem ML tu run_hybrid.py score")
     report.add_argument("--hybrid-config", type=Path, default=experiments / "hybrid.toml")
     report.add_argument("--guarddog", type=Path)
+    report.add_argument("--exclude", type=Path, help="CSV goi sai nhan bi loai (sample_id, reason)")
+    report.add_argument("--split", type=Path, default=split)
     report.set_defaults(handler=report_command)
     args = parser.parse_args(argv)
     return args.handler(args)
