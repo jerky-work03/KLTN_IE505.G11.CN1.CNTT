@@ -9,6 +9,7 @@ from pathlib import Path
 
 import pytest
 
+from kltn.data.archive import ArchiveFile, read_archive
 from kltn.llm.client import TransportError, TransportResponse
 from kltn.llm.gemini import GeminiTransport
 
@@ -59,6 +60,21 @@ def _build(tmp_path, *extra, part="val", fixtures="heldout"):
     return ri.main(["build", "--jobs", str(tmp_path / "jobs.json"), "--split-csv",
                     str(tmp_path / "split.csv"), "--part", part, "--fixtures", fixtures,
                     "--out-dir", str(tmp_path / "inj"), *extra])
+
+
+def test_archive_keeps_names_that_are_too_long_for_ustar(tmp_path):
+    # Cung loi voi T55: ten file qua dai lam build dung voi "name is too long".
+    long_name = "docs/" + "x" * 120 + ".py"  # USTAR chi cho 100 ky tu sau dau / cuoi cung
+    files = [ArchiveFile("setup.py", 2, b"a\n"), ArchiveFile(long_name, 2, b"b\n"),
+             ArchiveFile("end.py", 2, b"c\n")]
+    out = tmp_path / "pkg.tar.gz"
+    assert ri.write_targz(files, "pkg-1", out) == hashlib.sha256(out.read_bytes()).hexdigest()
+
+    content = read_archive(out)
+    assert not content.error
+    assert {f.path: f.data for f in content.files} == {f.path: f.data for f in files}
+    with tarfile.open(out) as tar:  # chi file ten dai co header PAX
+        assert [bool(m.pax_headers) for m in tar.getmembers()] == [False, True, False]
 
 
 def test_build_inserts_every_heldout_injection(jobs):
