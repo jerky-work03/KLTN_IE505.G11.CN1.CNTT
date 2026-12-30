@@ -7,15 +7,15 @@ Mã nguồn khóa luận tốt nghiệp: so sánh GuardDog, học máy, LLM và 
 
 > **An toàn:** đề tài làm việc với mã độc thật. Repo không chứa mẫu độc. Chỉ đọc tĩnh mẫu trong môi trường cô lập; không cài, build, import hoặc chạy gói nghiên cứu.
 
-## Trạng thái (28/12/2026)
+## Trạng thái (30/12/2026)
 
 | Phần | Trạng thái |
 | --- | --- |
 | Dữ liệu | 5.991 gói, chia tập đã khóa trong `data/manifests/split_v1.csv` |
 | Cấu hình | Mô hình, ngưỡng, prompt và luật GuardDog đã chọn trên validation (`status = "selected"`) |
 | Kết quả validation | Đã có, xem [results/README.md](results/README.md) và [docs/llm-eval.md](docs/llm-eval.md) |
-| Kết quả test | **Chưa có chỉ số** |
-| Làm rối mã, prompt injection | Làm rối mã đã có số validation cho GuardDog và ML; phần còn lại đang chạy |
+| Kết quả test | Đã có, tính một lần ngày 30/12/2026, xem [results/README.md](results/README.md) và [docs/llm-eval.md](docs/llm-eval.md) |
+| Làm rối mã, prompt injection | Prompt injection đã có số test cho LLM và pipeline; làm rối mã đã có số validation và test cho GuardDog và ML, còn LLM và pipeline |
 | Công cụ `kltn scan`, Docker, demo | Dùng được |
 
 Mọi lựa chọn đều dựa trên validation nên số validation có thể lạc quan. Kết luận cuối dùng tập test.
