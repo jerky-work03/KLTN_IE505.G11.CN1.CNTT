@@ -34,6 +34,11 @@ Thư mục này chỉ chứa bảng và hình đã tổng hợp, không chứa m
 | --- | --- | --- |
 | `figures/ml_feature_importance.png` | Độ quan trọng đặc trưng của Random Forest đã chọn (kiểm tra "đường tắt") | T45, T38 |
 | `figures/screening_curve_val.png` | Đường recall theo ngưỡng sàng lọc, đánh dấu ngưỡng 0,094 | T48 |
+| `figures/test_methods.png` | Precision, Recall, F1 của bốn phương án trên test, chung và theo npm/PyPI, kèm KTC 95% | T50, T52 |
+| `figures/test_category.png` | Recall theo loại tấn công trên test, kèm KTC Wilson 95%. Nhóm compromised_lib của PyPI chỉ có 16 gói nên khoảng rất rộng | T53 |
+| `figures/test_injection.png` | Tỉ lệ gói độc bị prompt injection qua mặt ít nhất một lần trên test, theo biến thể prompt và pipeline, kèm KTC Wilson 95% theo số gói | T56 |
+
+Ba hình `test_*.png` vẽ bằng `python scripts/plot_test_results.py`, chỉ đọc các bảng `tables/test_*.csv` nên không tính lại tập test. KTC của F1 là bootstrap từ số đếm trong bảng, có thể lệch vài phần nghìn so với KTC in ở `docs/llm-eval.md`. Hai khoảng chồng nhau hay không không thay cho kiểm định từng cặp: ML và LLM chưa khác nhau có ý nghĩa thống kê (McNemar, p = 0,39).
 
 ## Kết quả LLM nằm ở `docs/`
 
@@ -41,4 +46,4 @@ KTC, kiểm định từng cặp, so sánh ba kiểu prompt, chi phí và độ 
 
 ## Còn thiếu
 
-- [ ] Kết quả robustness: T55 còn LLM và pipeline trên 200 gói test (GuardDog, ML trên validation và test đã có). T56 prompt injection đã đủ LLM và pipeline trên test.
+- [ ] Kết quả robustness: T55 còn LLM và pipeline trên 200 gói test (GuardDog, ML trên validation và test đã có). T56 prompt injection đã đủ LLM và pipeline trên test. Hình về làm rối mã vẽ sau khi có đủ bốn phương án.

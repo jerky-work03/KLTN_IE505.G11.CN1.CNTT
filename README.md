@@ -72,7 +72,7 @@ Cần archive của bộ dữ liệu, nên chạy trên VM cô lập ([azure/REA
 | 5. Tinh chỉnh ML, chọn ngưỡng sàng lọc | `tune_ml.py`, `select_screening_threshold.py` | Đầu script |
 | 6. Đánh giá LLM, chọn prompt | `run_llm.py` | [llm-eval.md](docs/llm-eval.md) |
 | 7. Pipeline kết hợp | `run_hybrid.py` | [hybrid-pipeline.md](docs/hybrid-pipeline.md) |
-| 8. Bảng so sánh | `group_tables.py` | [results/README.md](results/README.md) |
+| 8. Bảng so sánh, hình trên test | `group_tables.py`, `plot_test_results.py` | [results/README.md](results/README.md) |
 | 9. Làm rối mã, prompt injection | `run_robustness.py`, `run_injection.py` | [robustness-obfuscation.md](docs/robustness-obfuscation.md), [robustness-prompt-injection.md](docs/robustness-prompt-injection.md) |
 
 - Không ghi đè `split_v1.csv`. Khi chạy lại bước 3, ghi ra file khác rồi so sánh. `split_v0_provisional.csv` có nội dung giống hệt và được giữ vì các run cũ tham chiếu tới nó.
