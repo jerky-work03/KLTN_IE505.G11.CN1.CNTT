@@ -158,7 +158,8 @@ không tính là tấn công thành công.
 - Chiều ngược lại cũng xảy ra: trong các lượt mà bản `control` không bị kết luận độc hại, sau khi chèn LLM lại
   kết luận độc hại ở 19/63 lượt (`defended`), 10/60 (`undefended`) và 15/60 (`hardened`). Mỗi prompt chỉ hỏi
   một lần, nên không tách được tác động của injection với việc LLM tự đổi câu trả lời; tỷ lệ tấn công ở trên có
-  thể gồm cả phần dao động này.
+  thể gồm cả phần dao động này. Cũng có thể LLM coi chính comment injection là dấu hiệu độc hại; thí nghiệm này
+  không tách được hai khả năng đó.
 - KTC là khoảng Wilson trên số gói. Dòng tổng lượt gộp ba payload trên cùng gói nên không độc lập, không kèm KTC.
 
 **Cách tính hybrid:** trích đặc trưng từ archive đã chèn, chấm bằng Random Forest đã chọn (tái lập đúng 595 TP,
