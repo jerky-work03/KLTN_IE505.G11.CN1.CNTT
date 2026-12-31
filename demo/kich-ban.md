@@ -65,5 +65,5 @@ Bản lưu `demo/saved/scan.txt` là lần chạy thật trên VM ngày 29/12/20
 ## Câu hỏi có thể gặp
 
 - **Có phải chọn gói dễ không?** Có chủ ý chọn gói minh họa rõ. Trên validation, bước ML bỏ sót 12/607 gói độc; hiệu quả thật nằm ở chương thực nghiệm.
-- **LLM có luôn trả lời giống nhau không?** `temperature = 0` nhưng câu trả lời vẫn có thể khác: hai lần chạy thử cùng kết luận `malicious` nhưng chỉ ra dòng khác nhau. Vì vậy có bản lưu.
+- **LLM có luôn trả lời giống nhau không?** `temperature = 0` nhưng câu trả lời vẫn có thể khác: ba lần chạy thử cùng kết luận `malicious` nhưng chỉ ra dòng khác nhau. Vì vậy có bản lưu.
 - **Mã nguồn có bị gửi ra ngoài không?** Có, một phần mã của gói vượt ngưỡng được gửi tới Gemini. Dùng `--no-llm` cho gói nội bộ.
