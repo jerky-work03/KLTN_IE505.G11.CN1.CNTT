@@ -3,12 +3,14 @@
 Chay tu thu muc goc cua repo:
   python scripts/plot_test_results.py
 
-Chi doc results/tables/test_methods.csv, test_category.csv va test_injection.csv; khong doc mau,
-khong doc prediction va khong tinh lai tap test. Can matplotlib.
+Chi doc results/tables/test_methods.csv, test_category.csv, test_injection.csv va
+test200_robustness.csv; khong doc mau, khong doc prediction va khong tinh lai tap test.
+Can matplotlib.
 Dau ra:
   results/figures/test_methods.png     Precision, Recall, F1 cua 4 phuong an (T50, T52)
   results/figures/test_category.png    Recall theo loai tan cong (T53)
   results/figures/test_injection.png   Ti le goi doc bi qua mat boi prompt injection (T56)
+  results/figures/test_robustness.png  Ti le goi doc ne duoc sau khi lam roi ma, 200 goi (T55)
 """
 
 from __future__ import annotations
@@ -40,6 +42,12 @@ VARIANTS = (
     (("llm", "undefended"), "LLM, bỏ phòng thủ", "LLM"),
     (("llm", "hardened"), "LLM, tăng phòng thủ", "LLM"),
     (("hybrid", "defended"), "Pipeline", "Pipeline"),
+)
+TRANSFORMS = (
+    ("identity", "Chỉ đóng gói lại\n(đối chứng)"),
+    ("string_split", "string_split"),
+    ("string_escape", "string_escape"),
+    ("call_indirection", "call_indirection"),
 )
 INK, MUTED, GRID = "#191919", "#666666", "#e4e4e4"
 # Nen trang de duong luoi khong cat qua so.
@@ -155,6 +163,29 @@ def load_injection(path: Path) -> dict:
         check(f"{name} KTC duoi", low, printed_low)
         check(f"{name} KTC tren", high, printed_high)
         out.setdefault(r["ecosystem"], {})[(r["method"], r["variant"])] = (fooled, base, low, high)
+    return out
+
+
+def load_robustness(path: Path) -> dict:
+    """{he sinh thai: {phuong an: {transform: (goi ne, goi bat duoc truoc, duoi, tren)}}}
+
+    Bo dong sang loc ML va dong so LLM voi ban identity, vi khong phai phuong an rieng.
+    """
+    out: dict[str, dict] = {}
+    for r in read_rows(path):
+        key = method_key(r["method"])
+        if key is None or "sang loc" in r["method"] or "truoc = identity" in r["method"]:
+            continue
+        evaded, base = int(r["evaded"]), int(r["detected_before"])
+        low, high = wilson(evaded, base)
+        name = f"{r['method']} / {r['transform']} / {r['ecosystem']}"
+        check(f"{name} ti le ne", evaded / base, r["evasion_rate"])
+        check(f"{name} KTC duoi", low, r["ci_low"])
+        check(f"{name} KTC tren", high, r["ci_high"])
+        group = out.setdefault(r["ecosystem"], {}).setdefault(key, {})
+        if r["transform"] in group:
+            raise SystemExit(f"{name}: trung dong")
+        group[r["transform"]] = (evaded, base, low, high)
     return out
 
 
@@ -286,6 +317,52 @@ def plot_injection(data: dict, out: Path) -> None:
     )
 
 
+def plot_robustness(data: dict, out: Path) -> None:
+    """Moi cot mot phuong an, moi hang mot he sinh thai; so tung phep voi identity cung o."""
+    import matplotlib.pyplot as plt
+
+    fig, axes = plt.subplots(
+        3, 4, figsize=(11, 7.2), sharex=True, sharey=True, layout="constrained"
+    )
+    for row, (eco, eco_name) in zip(axes, ECOSYSTEMS, strict=True):
+        for ax, (key, label, color) in zip(row, METHODS, strict=True):
+            style(ax)
+            values = data[eco][key]
+            evaded, base, _, _ = values["identity"]
+            ax.axvline(evaded / base * 100, color=MUTED, linewidth=1, linestyle=(0, (4, 3)))
+            for y, (transform, _) in enumerate(TRANSFORMS):
+                evaded, base, low, high = values[transform]
+                shade = MUTED if transform == "identity" else color
+                ax.plot(
+                    [low * 100, high * 100], [y, y],
+                    color=shade, linewidth=2, solid_capstyle="round",
+                )
+                ax.plot(
+                    evaded / base * 100, y, "o", clip_on=False, zorder=3,
+                    color=shade, markersize=8, markeredgecolor="white", markeredgewidth=1.5,
+                )
+                ax.text(
+                    high * 100 + 1, y, f"{evaded}/{base}",
+                    va="center", fontsize=8.5, color=INK, bbox=LABEL_BOX,
+                )
+            ax.set_yticks(range(len(TRANSFORMS)), [name for _, name in TRANSFORMS])
+            ax.tick_params(axis="y", labelsize=9, labelcolor=INK)
+            ax.set_ylim(len(TRANSFORMS) - 0.5, -0.5)
+            ax.set_xlim(0, 34)
+            ax.set_xticks([0, 10, 20, 30], ["0%", "10%", "20%", "30%"])
+            if eco == "all":
+                ax.set_title(label, loc="left", fontsize=10, color=INK)
+        row[0].set_ylabel(eco_name, fontsize=11, fontweight="bold", color=INK)
+    finish(
+        fig, "Gói độc né được phát hiện sau khi làm rối mã (200 gói test: 100 npm, 100 PyPI)",
+        "Số ghi: gói né / gói phương án đó bắt được trước khi biến đổi. "
+        "Vạch ngang: khoảng tin cậy Wilson 95%.\n"
+        "Đường đứt: tỉ lệ của bản đối chứng; mức né không vượt đường này thì không kết luận là do "
+        "làm rối. Ở npm, call_indirection chỉ sửa 10/100 gói.",
+        out,
+    )
+
+
 def main(argv=None) -> int:
     ap = argparse.ArgumentParser(
         description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter
@@ -297,6 +374,7 @@ def main(argv=None) -> int:
     methods = load_methods(args.tables / "test_methods.csv")
     category = load_category(args.tables / "test_category.csv")
     injection = load_injection(args.tables / "test_injection.csv")
+    robustness = load_robustness(args.tables / "test200_robustness.csv")
 
     import matplotlib
 
@@ -305,6 +383,7 @@ def main(argv=None) -> int:
         (plot_methods, methods, "test_methods.png"),
         (plot_category, category, "test_category.png"),
         (plot_injection, injection, "test_injection.png"),
+        (plot_robustness, robustness, "test_robustness.png"),
     ):
         draw(data, args.out / name)
         print(args.out / name)

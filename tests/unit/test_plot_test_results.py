@@ -56,6 +56,19 @@ def test_injection_counts_packages_not_attempts(plot):
     assert set(data) == {"all", "npm", "pypi"}
 
 
+def test_robustness_keeps_the_four_methods_and_the_control(plot):
+    data = plot.load_robustness(TABLES / "test200_robustness.csv")
+    assert set(data) == {"all", "npm", "pypi"}
+    for methods in data.values():
+        assert set(methods) == {"GuardDog", "ML", "LLM", "Pipeline"}
+        assert all(set(v) == {name for name, _ in plot.TRANSFORMS} for v in methods.values())
+    assert data["all"]["GuardDog"]["call_indirection"][:2] == (11, 152)
+    # Nguong 0,170, khong phai buoc sang loc; truoc bien doi la ban goc, khong phai identity.
+    assert data["all"]["ML"]["call_indirection"][:2] == (4, 160)
+    assert data["all"]["LLM"]["call_indirection"][:2] == (3, 143)
+    assert data["all"]["Pipeline"]["call_indirection"][:2] == (7, 131)
+
+
 def test_table_that_disagrees_with_its_counts_is_rejected(plot, tmp_path):
     with (TABLES / "test_methods.csv").open(encoding="utf-8", newline="") as f:
         rows = list(csv.DictReader(f))
@@ -79,4 +92,6 @@ def test_figures_are_written(plot, tmp_path):
     pytest.importorskip("matplotlib")
     assert plot.main(["--tables", str(TABLES), "--out", str(tmp_path)]) == 0
     names = {p.name for p in tmp_path.iterdir()}
-    assert names == {"test_methods.png", "test_category.png", "test_injection.png"}
+    assert names == {
+        "test_methods.png", "test_category.png", "test_injection.png", "test_robustness.png",
+    }

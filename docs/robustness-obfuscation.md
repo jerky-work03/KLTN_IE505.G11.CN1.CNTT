@@ -214,7 +214,7 @@ Bước sàng lọc của hybrid (ML ở ngưỡng 0,094) bị né nhiều nhấ
 
 ## Kết quả trên tập test: LLM và pipeline, 200 gói (01/01/2027)
 
-Đúng 200 gói độc đã chốt ở trên (100 npm, 100 PyPI), run `robustness-llm-test-20261231`, prompt `zero_shot`, chạy một lần trong hai ngày 31/12/2026 và 01/01/2027. GuardDog và ML được tính lại trên đúng 200 gói này từ run `robustness-test-20261229` để so bốn phương án trên cùng mẫu. Bảng đầy đủ: [`results/tables/test200_robustness.csv`](../results/tables/test200_robustness.csv).
+Đúng 200 gói độc đã chốt ở trên (100 npm, 100 PyPI), run `robustness-llm-test-20261231`, prompt `zero_shot`, chạy một lần trong hai ngày 31/12/2026 và 01/01/2027. GuardDog và ML được tính lại trên đúng 200 gói này từ run `robustness-test-20261229` để so bốn phương án trên cùng mẫu. Bảng đầy đủ: [`results/tables/test200_robustness.csv`](../results/tables/test200_robustness.csv). Hình: [`results/figures/test_robustness.png`](../results/figures/test_robustness.png).
 
 | Phương pháp | Transform | Recall trước | Recall sau | Né / gốc | Tỷ lệ né (KTC 95%) | Né npm | Né PyPI | Né trên gói có sửa |
 |---|---|---|---|---|---|---|---|---|
