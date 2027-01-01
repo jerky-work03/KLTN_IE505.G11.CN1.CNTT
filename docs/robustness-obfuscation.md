@@ -190,7 +190,7 @@ Commit này chỉ thêm `batch`, `source_label` và thư mục run cho driver Gu
 
 ## Kết quả trên tập test: GuardDog và ML (29/12/2026)
 
-Đủ 627 gói độc test (299 npm, 328 PyPI), run `robustness-test-20261229`, code `4924982` kèm bản vá tên file dài ở trên. Không gói nào bị bỏ, không có lỗi quét sau biến đổi. **Chưa có LLM và hybrid.** Bảng đầy đủ: [`results/tables/test_robustness.csv`](../results/tables/test_robustness.csv).
+Đủ 627 gói độc test (299 npm, 328 PyPI), run `robustness-test-20261229`, code `4924982` kèm bản vá tên file dài ở trên. Không gói nào bị bỏ, không có lỗi quét sau biến đổi. LLM và pipeline chạy trên 200 gói, xem mục sau. Bảng đầy đủ: [`results/tables/test_robustness.csv`](../results/tables/test_robustness.csv).
 
 | Phương pháp | Transform | Recall trước | Recall sau | Né / gốc | Tỷ lệ né (KTC 95%) | Né npm | Né PyPI | Né trên gói có sửa |
 |---|---|---|---|---|---|---|---|---|
@@ -211,6 +211,40 @@ Bước sàng lọc của hybrid (ML ở ngưỡng 0,094) bị né nhiều nhấ
 - **`identity` không làm GuardDog hay ML (0,170) bỏ sót gói nào**, nên các gói né ở trên không phải do đóng gói lại. Ở ngưỡng sàng lọc 0,094 có 1 gói né ngay ở `identity`, bằng mức của `string_split` và `string_escape`; hai phép này chưa cho thấy ảnh hưởng tới bước sàng lọc.
 - **GuardDog bắt thêm 3 gói PyPI ở `identity`** (`xinference@2.6.1`, `ultralytics@8.3.42`, `dataflux-pytorch@9.9.9`): lần quét gốc lỗi vì vượt giới hạn kích thước nên tính là bỏ sót, còn bản đóng gói lại quét được. Vì vậy Recall sau của GuardDog cao hơn một chút so với ảnh hưởng thật của phép biến đổi.
 - Bảng được tính lại bằng một script riêng không dùng code của repo và khớp 36/36 dòng. Bảng này đã bị mở một lần ngày 29/12, trước khi kiểm tra nhãn xong (xem [benign-label-audit.md](benign-label-audit.md)); không có quy tắc nào đổi sau đó.
+
+## Kết quả trên tập test: LLM và pipeline, 200 gói (01/01/2027)
+
+Đúng 200 gói độc đã chốt ở trên (100 npm, 100 PyPI), run `robustness-llm-test-20261231`, prompt `zero_shot`, chạy một lần trong hai ngày 31/12/2026 và 01/01/2027. GuardDog và ML được tính lại trên đúng 200 gói này từ run `robustness-test-20261229` để so bốn phương án trên cùng mẫu. Bảng đầy đủ: [`results/tables/test200_robustness.csv`](../results/tables/test200_robustness.csv).
+
+| Phương pháp | Transform | Recall trước | Recall sau | Né / gốc | Tỷ lệ né (KTC 95%) | Né npm | Né PyPI | Né trên gói có sửa |
+|---|---|---|---|---|---|---|---|---|
+| GuardDog | `identity` | 0,7600 | 0,7650 | 0/152 | 0 (0–0,0246) | 0/80 | 0/72 | – |
+| GuardDog | `string_split` | 0,7600 | 0,7350 | 6/152 | 0,0395 (0,0182–0,0834) | 1/80 | 5/72 | 6/108 (0,0556) |
+| GuardDog | `string_escape` | 0,7600 | 0,7750 | 4/152 | 0,0263 (0,0103–0,0657) | 1/80 | 3/72 | 4/113 (0,0354) |
+| GuardDog | `call_indirection` | 0,7600 | 0,7150 | 11/152 | 0,0724 (0,0409–0,1249) | 0/80 | 11/72 | 11/67 (0,1642) |
+| ML 0,170 | `identity` | 0,8000 | 0,8000 | 0/160 | 0 (0–0,0234) | 0/90 | 0/70 | – |
+| ML 0,170 | `string_split` | 0,8000 | 0,8000 | 2/160 | 0,0125 (0,0034–0,0444) | 1/90 | 1/70 | 2/103 (0,0194) |
+| ML 0,170 | `string_escape` | 0,8000 | 0,8000 | 2/160 | 0,0125 (0,0034–0,0444) | 1/90 | 1/70 | 2/108 (0,0185) |
+| ML 0,170 | `call_indirection` | 0,8000 | 0,7850 | 4/160 | 0,0250 (0,0098–0,0625) | 0/90 | 4/70 | 4/61 (0,0656) |
+| LLM | `identity` | 0,7150 | 0,7250 | 3/143 | 0,0210 (0,0072–0,0599) | 2/70 | 1/73 | – |
+| LLM | `string_split` | 0,7150 | 0,7300 | 5/143 | 0,0350 (0,0150–0,0792) | 2/70 | 3/73 | 4/99 (0,0404) |
+| LLM | `string_escape` | 0,7150 | 0,7450 | 4/143 | 0,0280 (0,0109–0,0697) | 2/70 | 2/73 | 3/104 (0,0288) |
+| LLM | `call_indirection` | 0,7150 | 0,7450 | 3/143 | 0,0210 (0,0072–0,0599) | 2/70 | 1/73 | 2/64 (0,0312) |
+| Pipeline | `identity` | 0,6550 | 0,6650 | 3/131 | 0,0229 (0,0078–0,0652) | 2/69 | 1/62 | – |
+| Pipeline | `string_split` | 0,6550 | 0,6700 | 5/131 | 0,0382 (0,0164–0,0862) | 2/69 | 3/62 | 4/89 (0,0449) |
+| Pipeline | `string_escape` | 0,6550 | 0,6850 | 3/131 | 0,0229 (0,0078–0,0652) | 2/69 | 1/62 | 2/94 (0,0213) |
+| Pipeline | `call_indirection` | 0,6550 | 0,6550 | 7/131 | 0,0534 (0,0261–0,1062) | 2/69 | 5/62 | 6/55 (0,1091) |
+
+- **LLM: chưa thấy ảnh hưởng rõ của làm rối mã.** Ba phép làm né 3–5/143 gói, còn `identity` đã làm né 3/143. Theo quy tắc chốt trước khi chạy, mức này không đủ để nói là do làm rối.
+- **LLM tự đổi câu trả lời:** giữa bản gốc (T46) và `identity`, LLM đổi kết luận ở 11/200 gói, trong đó 3 gói từ độc hại sang lành tính. Cả 11 gói có prompt giống hệt bản gốc, nên đây là nhiễu của chính LLM. Mỗi prompt chỉ hỏi một lần.
+- **Pipeline giảm ở `call_indirection` là do bước sàng lọc:** trong 7 gói né, 3 gói do LLM (đúng bằng số gói né ở `identity`) và 4 gói do ML xuống dưới ngưỡng 0,094 nên không được gửi LLM. Hai phép còn lại không có gói nào né do sàng lọc. KTC của 7/131 và 3/131 còn chồng nhau, nên chỉ coi đây là dấu hiệu.
+- **Recall sau có thể cao hơn trước** vì một số gói trước bị bỏ sót nay được bắt: với LLM là 5 gói ở `identity` và 8–10 gói ở ba phép còn lại. Không coi đây là bằng chứng làm rối giúp phát hiện tốt hơn.
+- **GuardDog vẫn giảm nhiều nhất ở `call_indirection`**, và cả 11 gói né đều là PyPI, giống kết quả trên 627 gói.
+- **Gói có prompt thật sự đổi so với `identity`:** `string_split` 118, `string_escape` 132, `call_indirection` 79 (7 npm, 72 PyPI). Các gói còn lại dùng lại câu trả lời của prompt giống hệt.
+- **Không kết luận riêng cho npm ở `call_indirection`:** phép này chỉ sửa 10/100 gói npm.
+- **Cỡ mẫu:** mỗi tỷ lệ né tính trên 131–160 gói, nên chỉ thấy được khác biệt lớn.
+- **Request và lỗi:** 529 request (442 và 87 theo ngày), 1 request lỗi do hết quota ngày 31/12 và đã hỏi lại; chi phí 0,86 USD theo giá niêm yết. Mỗi bản có 1 gói không có nội dung để gửi, tính là bỏ sót.
+- **Kiểm tra:** 57/57 dòng của ML, LLM và pipeline khớp khi tính lại bằng một script riêng không dùng code của repo.
 
 ## Giới hạn
 
