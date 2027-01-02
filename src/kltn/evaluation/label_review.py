@@ -60,7 +60,7 @@ def _post(url: str, payload: dict, timeout: float = 30) -> dict:
     req = urllib.request.Request(
         url, data=json.dumps(payload).encode(), headers={"Content-Type": "application/json"}
     )
-    with urllib.request.urlopen(req, timeout=timeout) as resp:  # noqa: S310 (URL co dinh)
+    with urllib.request.urlopen(req, timeout=timeout) as resp:  # URL co dinh
         return json.load(resp)
 
 
@@ -92,7 +92,7 @@ def osv_lookup(
 def _get(url: str, timeout: float = 30) -> dict | None:
     """JSON cua ``url``; None neu 404 (khong ton tai)."""
     try:
-        with urllib.request.urlopen(url, timeout=timeout) as resp:  # noqa: S310 (URL co dinh)
+        with urllib.request.urlopen(url, timeout=timeout) as resp:  # URL co dinh
             return json.load(resp)
     except urllib.error.HTTPError as e:
         if e.code == 404:
