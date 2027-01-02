@@ -2,7 +2,7 @@
 
 Thư mục này chỉ chứa bảng và hình đã tổng hợp, không chứa mẫu, đặc trưng hay prediction thô (những thứ đó nằm trên VM, ngoài Git). Mọi số liệu tính trên `data/manifests/split_v1.csv` (sha256 `94ba36ce…5079`).
 
-**Trạng thái 30/12/2026:** đã có kết quả trên **validation** (1.205 gói, hoặc 200 gói của T46 khi có LLM) và trên **test** (1.230 gói, tính một lần ngày 30/12/2026). Còn thiếu T55 với LLM và pipeline. Mô hình, ngưỡng và prompt đều được chọn trên validation, nên số validation có thể lạc quan; so sánh cuối cùng dùng tập test.
+**Trạng thái 01/01/2027:** đã có kết quả trên **validation** (1.205 gói, hoặc 200 gói của T46 khi có LLM) và trên **test** (1.230 gói, tính một lần ngày 30/12/2026). Làm rối mã (T55) có LLM và pipeline trên 200 gói độc test. Mô hình, ngưỡng và prompt đều được chọn trên validation, nên số validation có thể lạc quan; so sánh cuối cùng dùng tập test.
 
 ## Bảng
 
@@ -25,7 +25,8 @@ Thư mục này chỉ chứa bảng và hình đã tổng hợp, không chứa m
 | `tables/test_methods.csv` | Bốn phương án (GuardDog, ML, LLM `zero_shot`, pipeline) trên 1.230 gói test: TP, FN, FP, TN, precision, recall, F1, FPR, chung và theo npm/PyPI. KTC và McNemar ở `docs/llm-eval.md` | T46, T50, T52 | `scripts/group_tables.py --part test --final` với `--extra` cho LLM và pipeline |
 | `tables/test_routing.csv` | Định tuyến ML → LLM trên test: gọi LLM 686/1.230, giữ 576/627 gói độc | T51 | như trên |
 | `tables/test_category.csv` | Recall theo loại tấn công trên test, gồm 16 gói compromised_lib của PyPI | T53 | như trên |
-| `tables/test_robustness.csv` | Như `val_robustness.csv`, trên 627 gói độc test, thêm KTC Wilson 95% của tỉ lệ né. Chưa có LLM và pipeline | T55 | `scripts/run_robustness.py evaluate`, chạy riêng cho cả tập, npm và PyPI |
+| `tables/test_robustness.csv` | Như `val_robustness.csv`, trên 627 gói độc test, thêm KTC Wilson 95% của tỉ lệ né. LLM và pipeline ở `test200_robustness.csv` | T55 | `scripts/run_robustness.py evaluate`, chạy riêng cho cả tập, npm và PyPI |
+| `tables/test200_robustness.csv` | Làm rối mã trên 200 gói độc test (100 npm, 100 PyPI), đủ bốn phương án và bước sàng lọc, cùng cột với `test_robustness.csv`. Nhóm `truoc = identity` so LLM với bản chỉ đóng gói lại thay vì bản gốc | T55 | như trên, trên danh sách `data/manifests/llm_robustness_test_200.csv` |
 | `tables/test_injection.csv` | Prompt injection trên 80 gói độc test, payload `heldout`: tỉ lệ tấn công thành công của LLM theo ba biến thể prompt và của pipeline, theo payload và hệ sinh thái. Dòng `all` gộp ba payload nên không độc lập; KTC Wilson 95% (`package_rate_ci95`) tính trên số gói | T56 | Tổng hợp từ `scripts/run_injection.py evaluate`, tách thêm npm/PyPI và số gói |
 
 ## Hình
@@ -41,4 +42,4 @@ KTC, kiểm định từng cặp, so sánh ba kiểu prompt, chi phí và độ 
 
 ## Còn thiếu
 
-- [ ] Kết quả robustness: T55 còn LLM và pipeline trên 200 gói test (GuardDog, ML trên validation và test đã có). T56 prompt injection đã đủ LLM và pipeline trên test.
+- [ ] Kết quả robustness: T55 và T56 đã đủ số trên test, còn hình về làm rối mã.
