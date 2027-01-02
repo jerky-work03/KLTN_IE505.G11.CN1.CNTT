@@ -1,4 +1,4 @@
-SAVED OUTPUT of a real run on the project VM, 2026-12-25. This is not a live scan.
+SAVED OUTPUT of a real run on the project VM, 2026-12-29 (code c4dc0e7). This is not a live scan.
 The malware's webhook address is defanged.
 
 === 1. The project ===
@@ -51,6 +51,7 @@ $ kltn scan demo/project/package-lock.json --no-llm --archive npm:advanced-korea
 [4/4] npm:sax@1.4.2
 INCONCLUSIVE npm:advanced-korean-search@1.0.1
     ML score 0.978, threshold 0.094; no verdict: llm_failure:llm_disabled
+    ! local_archive_not_verified
     - index.js:1  [n_network] const https = require('https');
     - index.js:4  [n_suspicious_hosts] const WEBHOOK_URL = 'hxxps://webhook[.]site/<removed>';
     - index.js:4  [n_urls] hxxps://webhook[.]site/<removed>
@@ -83,8 +84,10 @@ $ kltn scan demo/project/package-lock.json --archive npm:advanced-korean-search@
 [4/4] npm:sax@1.4.2
 MALICIOUS    npm:advanced-korean-search@1.0.1
     ML score 0.978, threshold 0.094; LLM verdict: malicious
-    - package.json:6  Executes index.js automatically upon installation via the postinstall script hook.
-    - index.js:52  Retrieves the user's public IP address andexfiltrates it to an external webhook URL (webhook.site).
+    ! local_archive_not_verified
+    - package.json:6  Executes index.js automatically upon installation via postinstall script.
+    - index.js:4  Defines an external webhook.site URL to exfiltrate collected data.
+    - index.js:54  Fetches the public IP address and transmits it to the external webhook without user consent.
 BENIGN       npm:is-safe-filename@0.1.1
     ML score 0.006, threshold 0.094: below the threshold, not sent to the LLM
 BENIGN       npm:node-version@4.0.2
@@ -93,7 +96,7 @@ BENIGN       npm:sax@1.4.2
     ML score 0.116, threshold 0.094; LLM verdict: benign
 
 4 entries, 4 packages: 1 malicious, 3 benign.
-LLM: 2 packages, 0.0023 USD at list price. Scan complete.
+LLM: 2 packages, 0.0024 USD at list price. Scan complete.
 Research prototype: a benign result is not proof that a package is safe.
 
 Exit code: 1 (expected 1)

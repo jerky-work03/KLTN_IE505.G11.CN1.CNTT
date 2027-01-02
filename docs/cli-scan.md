@@ -59,7 +59,7 @@ Báo cáo của mỗi gói gồm điểm ML, ngưỡng, bằng chứng LLM (file
 
 ## Hạn chế
 
-- `benign` không chứng minh gói an toàn. Trên validation, bước sàng lọc ML bỏ sót 12/607 gói độc và LLM bỏ sót thêm một số gói khác.
+- `benign` không chứng minh gói an toàn. Bước sàng lọc ML bỏ sót 12/607 gói độc trên validation và 51/627 trên test; LLM bỏ sót thêm một số gói khác.
 - Với PyPI chỉ quét một file mỗi phiên bản, trong khi `pip` có thể cài một wheel khác. Trường hợp này có cảnh báo `other_published_files_not_scanned`.
 - `requirements.txt` chỉ hỗ trợ `ten==phien-ban` và không tự tìm dependency gián tiếp.
 - Khi bật LLM, một phần mã của gói được gửi tới Gemini. Không dùng cho gói nội bộ; thêm `--no-llm`.
